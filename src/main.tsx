@@ -284,10 +284,10 @@ function App(){
     Status:norm(x.Status??x.status)
   })).filter((x:any)=>x.Region&&x.LocalBoard&&x.REC);
   const normalizedRefs=normalizeRefs(targets);
-    setTargetRecs(targets);
+  setTargetRecs(targets);
   activeTargetRecs=targets;
   setRefs(normalizedRefs);
-    localStorage.setItem('kgii_assessment_cached_target_recs',JSON.stringify(targets));
+  localStorage.setItem('kgii_assessment_cached_target_recs',JSON.stringify(targets));
   setDirectoryLoaded(true);
  };
  const loadDashboard=async(email:string)=>{
@@ -298,7 +298,7 @@ function App(){
     catch(cacheError){console.warn('[KGII] Could not read the offline dashboard cache:',cacheError);}
     throw error;
   }
-    const rows=arrayFrom(d,'records','rows','data');
+  const rows=arrayFrom(d,'records','rows','data');
   const headers=Array.isArray(d?.headers)?d.headers:[];
   const headerIndex=new Map<string,number>();
   headers.forEach((h:string,i:number)=>headerIndex.set(norm(h).toLowerCase().replace(/[^a-z0-9]/g,''),i));
@@ -306,7 +306,7 @@ function App(){
     const objectRow=Array.isArray(row)?null:row;
     const objectIndex=new Map<string,string>();
     if(objectRow)Object.keys(objectRow).forEach((key:string)=>objectIndex.set(key.toLowerCase().replace(/[^a-z0-9]/g,''),key));
-        const field=(...names:string[])=>{
+    const field=(...names:string[])=>{
       for(const name of names){
         const wanted=name.toLowerCase().replace(/[^a-z0-9]/g,'');
         const direct=objectRow?.[name];

@@ -4,7 +4,6 @@ import './styles.css';
 
 type Rec={RecordID:string;SourceRecordID?:string;SourceSheet?:string;SourceRow?:number|string;ChildName?:string;TeacherName?:string;CycleID:string;Year:number;ParticipantType:string;Assessment:string;Region:string;LocalBoard:string;REC:string;ParticipantCount:number;Phase:string;ThemeID:string;DimensionID:string;IndicatorID:string;Score:number;MaxScore:number};
 type Ref={Region:string;LocalBoard:string;REC:string;StartingYear?:number|string;Status?:string};
-type Indicator={CycleID:string;ParticipantType:string;Assessment:string;ThemeID:string;ThemeName:string;DimensionID:string|null;IndicatorID:string;MaxScore:number;SourceSheet:string;SourceColumn:number};
 const pct=(n:number,d:number)=>d?100*n/d:0;
 const fmt=(x:number)=>Number.isFinite(x)?x.toFixed(1)+'%':'—';
 const norm=(v:any)=>String(v??'').trim();
@@ -20,36 +19,6 @@ const geoNorm=(v:any)=>norm(v).replace(/[_-]+/g,' ').replace(/\s+\d+$/,'').repla
  }
 function uniqueGeoValues(values:any[]){const map=new Map<string,string>();for(const value of values){const raw=norm(value);const key=geoNorm(raw);if(key&&!map.has(key))map.set(key,raw.replace(/\s+/g,' '));}return [...map.values()].sort((a,b)=>a.localeCompare(b));}
 function aggregate(rows:Rec[]){let s=0,m=0;for(const r of rows){s+=Number(r.Score)||0;m+=Number(r.MaxScore)||0}return {score:s,max:m,p:pct(s,m)};}
-// Scorecard marks are calculated per distinct assessment indicator, then averaged
-// across submissions. This prevents large REC/teacher submission volumes from
-// inflating the national numerator and denominator. Active filters determine
-// which indicator-stage groups contribute to the total.
-function normalizedAggregate(rows:Rec[]){
- const groups=new Map<string,{score:number;max:number;count:number}>();
- for(const r of rows){
-  const participant=norm(r.ParticipantType).toLowerCase();
-  const assessment=assessmentKey(r.Assessment);
-  const theme=norm(r.ThemeID);
-  const indicator=norm(r.IndicatorID)||norm(r.DimensionID)||theme||norm(r.RecordID);
-  const key=[participant,assessment,theme,indicator].join('||');
-  if(!key.replace(/\\|/g,'') )continue;
-  const current=groups.get(key)||{score:0,max:0,count:0};
-  current.score+=Number(r.Score)||0;
-  current.max+=Number(r.MaxScore)||0;
-  current.count++;
-  groups.set(key,current);
- }
- let score=0,max=0;
- for(const group of groups.values()){
-  if(!group.count)continue;
-  score+=group.score/group.count;
-  max+=group.max/group.count;
- }
- return {score,max,p:pct(score,max)};
-}
-function avgRating(rows:Rec[],participantType:string){const x=rows.filter(r=>r.ParticipantType===participantType);if(!x.length)return 0;return x.reduce((a,r)=>a+(Number(r.Score)||0),0)/x.length;}
-function scoreOutOf(rows:Rec[],participantType:string,unitMax:number){const x=rows.filter(r=>r.ParticipantType===participantType);return x.length?avgRating(rows,participantType)*unitMax:0;}
-function scoreModel(rows:Rec[]){const student=scoreOutOf(rows,'Student',29);const teacher=scoreOutOf(rows,'Teacher',4);return {student,teacher,total:student+teacher,max:103};}
 function unique(rows:Rec[],key:keyof Rec){return [...new Set(rows.map(r=>norm(r[key])) )].filter(Boolean).sort((a,b)=>a.localeCompare(b));}
 function labelTheme(id:string){const m:any={T1:'Theme 1 — Authority and Leadership',T2:'Theme 2 — Intellectual Traditions',T3:'Theme 3 — Role in Family, Community and Society',T4:'Theme 4 — Two Aspects of Life'};return m[id]||id}
 function displayGeo(value:string){
@@ -290,8 +259,9 @@ function mapUser(x:any):AppUser{const role=String(x.role||'User').toLowerCase()=
 function mapAccess(x:any):AccessRule{const email=norm(x.email).toLowerCase();return {id:norm(x.id)||[email,x.region,x.localBoard||x.board,x.rec].join('|'),userId:norm(x.userId)||email,region:norm(x.region),board:norm(x.localBoard||x.board),rec:norm(x.rec),active:x.active===true||String(x.active).toLowerCase()==='true'||String(x.active)==='1'||String(x.active).toLowerCase()==='yes'}}
 function arrayFrom(d:any,...keys:string[]):any[]{for(const k of keys)if(Array.isArray(d?.[k]))return d[k];if(Array.isArray(d))return d;return []}
 function normalizeRefs(rows:any[]):Ref[]{return rows.map((x:any)=>({Region:norm(x?.Region??x?.region??x?.REGION??x?.RegionName),LocalBoard:norm(x?.LocalBoard??x?.localBoard??x?.localboard??x?.['Local Board']??x?.LOCALBOARD),REC:norm(x?.REC??x?.rec??x?.Rec??x?.RECName),StartingYear:norm(x?.StartingYear??x?.['Starting Year']),Status:norm(x?.Status??x?.status)})).filter((x:Ref)=>x.Region&&x.LocalBoard&&x.REC)}
+const DASHBOARD_POSITIONAL_FIELDS:Record<string,number>={recordid:0,cycleid:1,year:2,cohortyear:3,participanttype:4,assessment:5,region:6,localboard:7,rec:8,participantcount:9,phase:10,themeid:11,dimensionid:12,indicatorid:13,score:14,maxscore:15,sourcesheet:16,sourcerow:17,sourcerecordid:18,childname:19,teachername:20};
 function App(){
- const [records,setRecords]=useState<Rec[]>([]);const [refs,setRefs]=useState<Ref[]>(()=>{try{const cached=JSON.parse(localStorage.getItem('kgii_assessment_cached_target_recs')||'[]');return normalizeRefs(Array.isArray(cached)?cached:[])}catch{return []}});const [targetRecs,setTargetRecs]=useState<any[]>(()=>{try{const cached=JSON.parse(localStorage.getItem('kgii_assessment_cached_target_recs')||'[]');return Array.isArray(cached)?cached:[]}catch{return []}});const [indicators,setIndicators]=useState<Indicator[]>([]);const [directoryLoaded,setDirectoryLoaded]=useState(false);
+ const [records,setRecords]=useState<Rec[]>([]);const [refs,setRefs]=useState<Ref[]>(()=>{try{const cached=JSON.parse(localStorage.getItem('kgii_assessment_cached_target_recs')||'[]');return normalizeRefs(Array.isArray(cached)?cached:[])}catch{return []}});const [targetRecs,setTargetRecs]=useState<any[]>(()=>{try{const cached=JSON.parse(localStorage.getItem('kgii_assessment_cached_target_recs')||'[]');return Array.isArray(cached)?cached:[]}catch{return []}});const [directoryLoaded,setDirectoryLoaded]=useState(false);
  const [page,setPage]=useState('home');const [mobileNavOpen,setMobileNavOpen]=useState(false);const [printOpen,setPrintOpen]=useState(false);const [apiError,setApiError]=useState('');const [loading,setLoading]=useState(false);
  const [f,setF]=useState<any>({region:'',board:'',rec:'',pt:'',assessment:'',theme:'',dim:'',year:'2025',cycle:'C1'});
  const [user,setUser]=useState<AppUser|null>(null);const [users,setUsers]=useState<AppUser[]>([]);const [access,setAccess]=useState<AccessRule[]>([]);
@@ -314,11 +284,9 @@ function App(){
     Status:norm(x.Status??x.status)
   })).filter((x:any)=>x.Region&&x.LocalBoard&&x.REC);
   const normalizedRefs=normalizeRefs(targets);
-  const ii=Array.isArray(d.indicators)?d.indicators:[];
   setTargetRecs(targets);
   activeTargetRecs=targets;
   setRefs(normalizedRefs);
-  if(ii.length)setIndicators(ii);
   localStorage.setItem('kgii_assessment_cached_target_recs',JSON.stringify(targets));
   setDirectoryLoaded(true);
  };
@@ -330,7 +298,6 @@ function App(){
     catch(cacheError){console.warn('[KGII] Could not read the offline dashboard cache:',cacheError);}
     throw error;
   }
-  if(d?.sourceDiagnostics) console.info('[KGII] Dashboard source diagnostics:',d.sourceDiagnostics);
   const rows=arrayFrom(d,'records','rows','data');
   const headers=Array.isArray(d?.headers)?d.headers:[];
   const headerIndex=new Map<string,number>();
@@ -339,14 +306,13 @@ function App(){
     const objectRow=Array.isArray(row)?null:row;
     const objectIndex=new Map<string,string>();
     if(objectRow)Object.keys(objectRow).forEach((key:string)=>objectIndex.set(key.toLowerCase().replace(/[^a-z0-9]/g,''),key));
-    const positionalFields:Record<string,number>={recordid:0,cycleid:1,year:2,cohortyear:3,participanttype:4,assessment:5,region:6,localboard:7,rec:8,participantcount:9,phase:10,themeid:11,dimensionid:12,indicatorid:13,score:14,maxscore:15,sourcesheet:16,sourcerow:17,sourcerecordid:18,childname:19,teachername:20};
     const field=(...names:string[])=>{
       for(const name of names){
         const wanted=name.toLowerCase().replace(/[^a-z0-9]/g,'');
         const direct=objectRow?.[name];
         if(direct!==undefined&&direct!==null&&String(direct).trim()!=='')return direct;
         if(Array.isArray(row)){
-          const index=headerIndex.get(wanted)??positionalFields[wanted];
+          const index=headerIndex.get(wanted)??DASHBOARD_POSITIONAL_FIELDS[wanted];
           if(index!==undefined&&row[index]!==undefined&&row[index]!==null&&String(row[index]).trim()!=='')return row[index];
         }else{
           const key=objectIndex.get(wanted);
@@ -1005,53 +971,6 @@ function ThemeWiseRecCoverage({records,refs,targetRecs,f,level='region'}:{record
     {!groups.length&&<p className="empty">No matching {groupLabel.toLowerCase()} data found for the selected filters.</p>}
   </section>;
 }
-function RecCoverage({refs,records,f}:{refs:Ref[];records:Rec[];f:any}) {
-  const locationKey = (x:{Region:string;LocalBoard:string;REC:string}) =>
-    [norm(x.Region),norm(x.LocalBoard),norm(x.REC)].join('||');
-  const expected = refs.filter(r =>
-    (!f.region || r.Region === f.region) &&
-    (!f.board || r.LocalBoard === f.board) &&
-    (!f.rec || r.REC === f.rec)
-  );
-  const expectedByKey = new Map<string,Ref>();
-  expected.forEach(r => {
-    const k = locationKey(r);
-    if (!expectedByKey.has(k)) expectedByKey.set(k,r);
-  });
-  const preRows = records.filter(r =>
-    r.Assessment.toLowerCase() === 'pre' &&
-    (!f.region || r.Region === f.region) &&
-    (!f.board || r.LocalBoard === f.board) &&
-    (!f.rec || r.REC === f.rec) &&
-    (!f.year || String(r.Year) === String(f.year))
-  );
-  const receivedKeys = new Set(preRows.filter(r => r.Region && r.LocalBoard && r.REC).map(r => locationKey(r)));
-  const received = [...expectedByKey.keys()].filter(k => receivedKeys.has(k)).length;
-  const total = expectedByKey.size;
-  const pending = [...expectedByKey.entries()]
-    .filter(([k]) => !receivedKeys.has(k))
-    .map(([,r]) => r)
-    .sort((a,b) => a.Region.localeCompare(b.Region) || a.LocalBoard.localeCompare(b.LocalBoard) || a.REC.localeCompare(b.REC));
-  const coverage = total ? 100 * received / total : 0;
-  return <section className="card rec-coverage">
-    <div className="section-head">
-      <div><h2>REC Assessment Coverage</h2><p>Coverage is counted once per REC with at least one Pre-assessment record.</p></div>
-      <strong className="coverage-percent">{fmt(coverage)}</strong>
-    </div>
-    <div className="coverage-stats">
-      <div><span>Expected RECs</span><b>{total}</b></div>
-      <div><span>Received Pre-assessment</span><b>{received}</b></div>
-      <div><span>Pending RECs</span><b>{Math.max(0,total-received)}</b></div>
-    </div>
-    {pending.length > 0 && <details className="pending-recs"><summary>View pending RECs ({pending.length})</summary>
-      <div className="table-wrap"><table><thead><tr><th>Region</th><th>Local Board</th><th>REC</th></tr></thead><tbody>
-        {pending.map(r=><tr key={locationKey(r)}><td>{r.Region}</td><td>{r.LocalBoard}</td><td>{r.REC}</td></tr>)}
-      </tbody></table></div>
-    </details>}
-    {total === 0 && <p className="empty">No RECs match the selected location filters.</p>}
-  </section>;
-}
-
 function rubricDescription(id:string){
   const match = id.match(/^Theme(\d+):/);
   if(!match) return id;
@@ -1188,8 +1107,6 @@ function WayForward({rows,scope,f,nav}:{rows:Rec[];scope:string;f:any;nav?:(p:st
 
 
 
-function wayForwardForDimension(dim:string,rows:Rec[]){return dim==='UA'?'Use stories, pictures and open-ended questions to strengthen children’s understanding and articulation. Allow thinking time and record their own explanations.':dim==='A'?'Provide practical, age-appropriate activities to practise the target behaviour. Observe independently, give specific feedback and reassess using the same indicators.':'Review the lowest-performing indicators in this dimension, plan a focused activity and monitor progress in the next assessment.';}
-
 function Dashboard({rows,metricRows,phase3Rows,allCycleRows,regionRows,highlightRows,nav,f,refs,sourceRows,targetRecs}:{rows:Rec[];metricRows:Rec[];phase3Rows:Rec[];allCycleRows:Rec[];regionRows:Rec[];highlightRows:Rec[];nav:(p:string)=>void;f:any;refs:Ref[];sourceRows:Rec[];targetRecs:any[]}){const students=rows.filter(r=>norm(r.ParticipantType).toLowerCase()==='student'),content=rows.filter(r=>norm(r.ParticipantType).toLowerCase()==='teacher'&&!isTeacherSkillRec(r)),skills=rows.filter(r=>isTeacherSkillRec(r));return <><Kpis rows={rows} metricRows={metricRows} phase3Rows={phase3Rows} allCycleRows={allCycleRows} sourceRows={sourceRows} targetRecs={targetRecs} f={f} refs={refs}/><RegionPerformanceTable rows={regionRows}/><ThemeWiseRecCoverage records={rows} refs={refs} targetRecs={activeTargetRecs} f={f} level="region"/><div className="grid2"><CompareChartWithPost2 title="Students — Theme Performance Pre / Post / Post 2" data={compareGroup(students,'ThemeID').map(x=>({label:labelTheme(x.key),pre:x.pre,post:x.post,post2:post2Aggregate(students.filter(r=>norm(r.ThemeID)===x.key)).p}))}/><CompareChartWithPost2 title="Students — Dimension Performance Pre / Post / Post 2" data={compareGroup(students,'DimensionID').filter(x=>x.key==='UA'||x.key==='A').map(x=>({label:labelDim(x.key),pre:x.pre,post:x.post,post2:post2Aggregate(students.filter(r=>norm(r.DimensionID)===x.key)).p}))}/></div><div className="grid2"><CompareChart title="Teacher Themes — Theme Pre vs Post" data={compareGroup(content,'ThemeID').map(x=>({label:labelTheme(x.key),pre:x.pre,post:x.post}))}/>{skills.length>0&&<CompareChart title="Teachers Skills — Pre vs Post" data={['S1','S2','S3'].map(id=>{const rs=skills.filter(r=>norm(r.ThemeID)===id);return {label:({S1:'Instructional Skills',S2:'Questioning Skills',S3:'Feedback Skills'} as Record<string,string>)[id],pre:stageAggregate(rs,'Pre').p,post:stageAggregate(rs,'Post').p}})}/>}</div><PerformanceHighlights rows={highlightRows}/><WayForward rows={rows} scope="dashboard" f={f} nav={nav}/></>}
 function RegionPerformanceTable({rows}:{rows:Rec[]}){const showSkills=hasTeacherSkillRows(rows);const regions=unique(rows,'Region').sort((a,b)=>stageAggregate(rows.filter(r=>norm(r.Region)===b),'Post').p-stageAggregate(rows.filter(r=>norm(r.Region)===a),'Post').p||a.localeCompare(b));return <section className="card"><h2>Region Performance</h2><div className="table-wrap"><table><thead><tr><th>Region</th><th>Students</th><th>Teachers</th><th>Student Score %</th><th>Teacher Score %</th><th>Overall %</th><th>UA %</th><th>A %</th><th>Teacher Themes Overall %</th>{showSkills&&<th>Teachers Skills Overall %</th>}</tr></thead><tbody>{regions.map(region=>{const scoped=rows.filter(r=>norm(r.Region)===region);const teachers=scoped.filter(r=>r.ParticipantType==='Teacher');const teacherContent=teachers.filter(r=>!isTeacherSkillRec(r));const teacherSkills=teachers.filter(r=>isTeacherSkillRec(r));return <tr key={region}><td>{displayGeo(region)}</td><td>{count(scoped,region,'Student','Region')}</td><td>{count(scoped,region,'Teacher','Region')}</td><td>{fmt(aggregate(scoped.filter(r=>r.ParticipantType==='Student')).p)}</td><td>{fmt(aggregate(teachers).p)}</td><td>{fmt(aggregate(scoped).p)}</td><td>{fmt(aggregate(scoped.filter(r=>r.DimensionID==='UA')).p)}</td><td>{fmt(aggregate(scoped.filter(r=>r.DimensionID==='A')).p)}</td><td>{fmt(aggregate(teacherContent).p)}</td>{showSkills&&<td>{fmt(aggregate(teacherSkills).p)}</td>}</tr>})}</tbody></table></div>{!regions.length&&<div className="empty">No matching region data</div>}</section>}
 function compareGroup(rows:Rec[],key:'ThemeID'|'DimensionID'){return unique(rows,key).map(k=>({key:k,pre:stageAggregate(rows.filter(r=>norm(r[key])===k),'Pre').p,post:stageAggregate(rows.filter(r=>norm(r[key])===k),'Post').p}));}
@@ -1223,27 +1140,6 @@ function latestOutcomeRows(rows:Rec[]){
   return post.length?post:bucket.filter(r=>assessmentIs(r.Assessment,'Pre'));
  });
  return [...studentLatest,...teacherLatest];
-}
-function performanceDrivers(rows:Rec[],mode:'strong'|'weak'){
- const ordered=(items:{id:string;p:number;label:string}[])=>items.filter(x=>Number.isFinite(x.p)).sort((a,b)=>mode==='strong'?b.p-a.p:a.p-b.p);
- const choose=(subset:Rec[],key:'ThemeID'|'DimensionID'|'IndicatorID',valid:(id:string)=>boolean,label:(id:string)=>string)=>{
-  const ids=unique(subset,key).filter(valid);
-  return ordered(ids.map(id=>({id,p:aggregate(subset.filter(r=>norm(r[key])===id)).p,label:label(id)}))).slice(0,1);
- };
- const outcome=latestOutcomeRows(rows);
- const students=outcome.filter(r=>norm(r.ParticipantType).toLowerCase()==='student');
- const teacherRows=outcome.filter(r=>norm(r.ParticipantType).toLowerCase()==='teacher');
- const teacherSkills=teacherRows.filter(isTeacherSkillRec);
- const teacherThemes=teacherRows.filter(r=>!isTeacherSkillRec(r));
- const out:{label:string;p:number}[]=[];
- const add=(prefix:string,items:{id:string;p:number;label:string}[])=>items.forEach(x=>out.push({label:prefix+x.label,p:x.p}));
- add('Student theme · ',choose(students,'ThemeID',id=>/^T[1-4]$/i.test(id),labelTheme));
- add('Student dimension · ',choose(students,'DimensionID',id=>/^(UA|A)$/i.test(id),labelDim));
- add('Student rubric · ',choose(students,'IndicatorID',id=>/^Theme[1-4]:(UA|A)\\d+$/i.test(id),rubricDescription));
- add('Teacher theme · ',choose(teacherThemes,'ThemeID',id=>/^T[1-4]$/i.test(id),labelTheme));
- const skillNames:Record<string,string>={S1:'Instructional Skills',S2:'Questioning Skills',S3:'Feedback Skills'};
- add('Teacher skill · ',choose(teacherSkills,'ThemeID',id=>/^S[1-3]$/i.test(id),id=>skillNames[id.toUpperCase()]||id));
- return out;
 }
 function completeLocationScores(rows:Rec[]){
  const outcome=latestOutcomeRows(rows);
@@ -1445,36 +1341,6 @@ function GeoPerformanceInsights({rows,mode}:{rows:Rec[];mode:'dimension'|'stage'
  const rank=(key:'Region'|'LocalBoard'|'REC',criterion:string)=>{const map=new Map<string,Rec[]>();rows.filter(r=>norm(r[key])).forEach(r=>{const id=key==='Region'?norm(r.Region):key==='LocalBoard'?[norm(r.Region),norm(r.LocalBoard)].join('||'):[norm(r.Region),norm(r.LocalBoard),norm(r.REC)].join('||');if(!map.has(id))map.set(id,[]);map.get(id)!.push(r)});return [...map.values()].map(rs=>{const filtered=subsetFor(rs,criterion);return {name:key==='Region'?displayGeo(rs[0].Region):key==='LocalBoard'?displayGeo(rs[0].LocalBoard)+' · '+displayGeo(rs[0].Region):displayGeo(rs[0].REC)+' · '+displayGeo(rs[0].LocalBoard),rows:filtered,p:filtered.length?aggregate(filtered).p:-1}}).filter(x=>x.p>=0).sort((a,b)=>b.p-a.p)};
  const actionFor=(rs:Rec[])=>{if(rs.some(r=>isTeacherSkillRec(r))){const skill=norm(rs[0]?.ThemeID);return skill==='S1'?'Way forward: model lesson facilitation and classroom routines, then provide observation-based coaching.':skill==='S2'?'Way forward: practise open-ended questions, probing prompts and appropriate wait time with peer feedback.':'Way forward: practise specific, encouraging feedback that helps children understand their next step.';}const weakDim=unique(rs,'DimensionID').map(id=>({id,p:aggregate(rs.filter(r=>norm(r.DimensionID)===id)).p})).sort((a,b)=>a.p-b.p)[0];const weakTheme=unique(rs,'ThemeID').map(id=>({id,p:aggregate(rs.filter(r=>norm(r.ThemeID)===id)).p})).sort((a,b)=>a.p-b.p)[0];if(weakTheme)return 'Way forward: plan targeted learning activities for '+labelTheme(weakTheme.id)+'. '+rubricAction(unique(rs.filter(r=>norm(r.ThemeID)===weakTheme.id),'IndicatorID')[0]||'',weakTheme.id,weakDim?.id||'UA');if(weakDim)return 'Way forward: strengthen '+labelDim(weakDim.id)+' through guided practice, concrete examples and a follow-up assessment.';return 'Maintain current practice and monitor progress in the next cycle.'};
  return <section className="card"><h2>{mode==='dimension'?'UA and A — Top and Weak Geography':mode==='stage'?'Pre, Post and Post 2 — Top and Weak Geography':'Theme-wise — Top and Weak Geography'}</h2><p>Rankings reflect the currently selected dashboard filters. Suggested actions target the weakest available theme or dimension.</p>{levels.map(level=><div key={level.key} className="table-wrap" style={{marginTop:16}}><h3>{level.label}</h3><table><thead><tr><th>Measure</th><th>Top performing</th><th>Score</th><th>Needs most support</th><th>Score</th><th>Way forward</th></tr></thead><tbody>{criteria.map(criterion=>{const ranked=rank(level.key,criterion.id);const top=ranked[0],weak=ranked[ranked.length-1];return <tr key={criterion.id}><td>{criterion.label}</td><td className={top?'performance-top':''}>{top?.name||'Not available'}</td><td className={top?'performance-top':''}>{top?fmt(top.p):'—'}</td><td className={weak?'performance-weak':''}>{weak?.name||'Not available'}</td><td className={weak?'performance-weak':''}>{weak?fmt(weak.p):'—'}</td><td>{weak?actionFor(weak.rows):'Insufficient matching data'}</td></tr>})}</tbody></table></div>)}</section>;
-}
-function RecSurveySummary({records,participantType,region,board,rec,onRefresh}:{records:Rec[];participantType:string;region:string;board:string;rec:string;onRefresh?:()=>void}) {
- const [groups,setGroups]=useState<any[]>([]);
- const [loading,setLoading]=useState(false);
- const [error,setError]=useState('');
- const load=async()=>{
-  if(!region||!board||!rec)return;
-  setLoading(true);setError('');
-  try{
-   const result=await apiGet('surveysummary',{region,board,rec,participantType});
-   setGroups(Array.isArray(result.groups)?result.groups:[]);
-  }catch(e:any){setError(e.message||'Could not load the REC summary.');}
-  finally{setLoading(false);}
- };
- useEffect(()=>{void load();},[participantType,region,board,rec]);
- const stages=['Pre','Post','Post 2'];
- const themes=participantType==='Teacher'
-  ? ['T1','T2','T3','T4','S1','S2','S3']
-  : ['T1','T2','T3','T4'];
- const label=(id:string)=>id.startsWith('S')?({S1:'Instructional Skills',S2:'Questioning Skills',S3:'Feedback Skills'} as Record<string,string>)[id]||id:labelTheme(id);
- const find=(theme:string,stage:string)=>groups.filter(g=>norm(g.themeID)===theme&&(
-  stage==='Post 2'?assessmentIsPost2(g.assessment):assessmentIs(g.assessment,stage as 'Pre'|'Post')&&!assessmentIsPost2(g.assessment)
- ));
- const display=(items:any[])=>{const score=items.reduce((n,x)=>n+Number(x.score||0),0),max=items.reduce((n,x)=>n+Number(x.maxScore||0),0);return max?fmt(score/max*100):'—';};
- if(!region||!board||!rec)return <section className="card"><h3>REC Assessment Summary</h3><p>Select a Region, Local Board and REC to review existing assessment data before entering new data.</p></section>;
- return <section className="card"><div className="section-head"><div><h3>Existing REC Summary — {rec}</h3><p><strong>Consolidated assessment scores</strong> · Retrieved from the original assessment and survey sheets.</p></div><button type="button" className="secondary" disabled={loading} onClick={()=>{void load();onRefresh?.();}}>↻ Refresh existing data</button></div>
- {loading?<p>Loading previous assessment records…</p>:error?<p className="form-message">{error}</p>:!groups.length?<p>No matching {participantType.toLowerCase()} assessment records were found for this REC.</p>:<>
- <div className="table-wrap"><table><thead><tr><th>Theme / Skill</th>{stages.map(stage=><th key={stage}>{stage}</th>)}</tr></thead><tbody>{themes.map(theme=><tr key={theme}><td>{label(theme)}</td>{stages.map(stage=><td key={stage}>{display(find(theme,stage))}</td>)}</tr>)}</tbody></table></div>
- <p className="form-message">Scores are consolidated from saved indicator responses. A dash means no matching response data was found.</p></>}
- </section>;
 }
 function GeoFields({refs,value,onChange,afterRec}:{refs:Ref[];value:any;onChange:(x:any)=>void;afterRec?:React.ReactNode}){
  const eligible=refs.filter(r=>(!r.Status||/^(active|yes|1|true)$/i.test(r.Status)));

@@ -1990,52 +1990,10 @@ function TeacherSurvey({ refs, user, records = [], onRefresh }: { refs: Ref[]; u
   const [msg, setMsg] = useState('');
   const [saving, setSaving] = useState(false);
   
-const [lookupLoading, setLookupLoading] = useState(false);
+
 const [lookupMatches, setLookupMatches] = useState<any[]>([]);
 const [lookupMsg, setLookupMsg] = useState('');
 
-const lookupTeacher = async () => {
-  if (!v.region || !v.board || !v.rec || !v.teacherName?.trim()) {
-    setLookupMatches([]);
-    setLookupMsg(
-      'Select the region, local board and REC, then enter the teacher name.'
-    );
-    return;
-  }
-
-  setLookupLoading(true);
-  setLookupMsg('');
-
-  try {
-    const result = await apiPost('lookupsurvey', {
-      userEmail: user?.email || sessionStorage.getItem('userEmail') || '',
-      participantType: 'Teacher',
-      region: v.region,
-      localBoard: v.board,
-      rec: v.rec,
-      teacherName: v.teacherName.trim()
-    });
-
-    const matches = Array.isArray(result.matches)
-      ? result.matches
-      : [];
-
-    setLookupMatches(matches);
-    setLookupMsg(
-      matches.length
-        ? `Found ${matches.length} previous submission(s) for this teacher in this REC.`
-        : 'No previous submissions found for this teacher in this REC.'
-    );
-  } catch (e: any) {
-    setLookupMatches([]);
-    setLookupMsg(`Lookup failed: ${e.message || 'Please try again.'}`);
-  } finally {
-    setLookupLoading(false);
-  }
-};
-
-
-  
 const save = async (finishAssessment: boolean) => {
   if (
     !(
@@ -2262,7 +2220,7 @@ const save = async (finishAssessment: boolean) => {
     type="button"
     className="secondary"
     onClick={() => save(false)}
-    disabled={saving || lookupLoading}
+    disabled={saving}
   >
     {saving ? 'Saving…' : 'Save & Add Another Theme/Stage'}
   </button>
@@ -2271,7 +2229,7 @@ const save = async (finishAssessment: boolean) => {
     type="button"
     className="primary"
     onClick={() => save(true)}
-    disabled={saving || lookupLoading}
+    disabled={saving}
   >
     {saving ? 'Submitting…' : 'Submit Assessment'}
   </button>

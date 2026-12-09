@@ -1387,24 +1387,24 @@ function StudentSurvey({ refs, user, records = [], onRefresh }: { refs: Ref[]; u
   const [themeAssessment, setThemeAssessment] = useState(recYear===2026 ? 'Pre' : 'Post');
   const [classificationLoading, setClassificationLoading] = useState(false);
   const suggestedAssessment = recYear===2026 ? 'Pre' : recYear===2025 ? themeAssessment : (cycle==='Cycle 2'?'Post 2':'Pre');
-   const assignedAssessment = recYear === 2026 ? 'Pre' : (v.assessment || suggestedAssessment);
+   const assignedAssessment = recYear === 2026 ? 'Pre' : recYear === 2025 ? themeAssessment : (v.assessment || suggestedAssessment);
   const phase = assignedAssessment;
   const [entryStarted, setEntryStarted] = useState(false);
   useEffect(() => { setEntryStarted(Boolean(v.rec)); }, [v.rec]);
   useEffect(() => {
     let active = true;
-    if (!v.region || !v.board || !v.rec || !v.theme || ![2025,2026].includes(recYear)) {
+    if (!v.region || !v.board || !v.rec || ![2025,2026].includes(recYear)) {
       setThemeAssessment(recYear===2026 ? 'Pre' : 'Post');
       return;
     }
     if (recYear===2026) { setThemeAssessment('Pre'); return; }
     setClassificationLoading(true);
-    apiGet('surveyclassification', { participantType:'Student', region:v.region, localBoard:v.board, rec:v.rec, themeID:v.theme, cycleID:'Cycle 2' })
+    apiGet('surveyclassification', { participantType:'Student', region:v.region, localBoard:v.board, rec:v.rec, ...(v.theme ? {themeID:v.theme} : {}), cycleID:'Cycle 2' })
       .then((result:any) => { if(active && result?.assessment) setThemeAssessment(String(result.assessment)); })
       .catch((error:any) => { if(active) setMsg('Could not determine this theme assessment stage: '+(error.message||'Please retry.')); })
       .finally(() => { if(active) setClassificationLoading(false); });
     return () => { active = false; };
-  }, [v.region,v.board,v.rec,v.theme,recYear]);
+  }, [v.region,v.board,v.rec,recYear]);
   const [msg, setMsg] = useState('');
   const [saving, setSaving] = useState(false);
   
@@ -1778,7 +1778,7 @@ const save = async (finishAssessment: boolean) => {
           </Field>}
 
           <Field label="Assessment Stage" required>
-            <select value={assignedAssessment} disabled={recYear === 2026} onChange={e=>update({ ...v, assessment:e.target.value })}>{['Pre','Post','Post 2'].map(stage=><option key={stage} value={stage}>{stage}</option>)}</select>
+            <select value={assignedAssessment} disabled={recYear === 2026 || recYear === 2025} onChange={e=>update({ ...v, assessment:e.target.value })}>{(recYear === 2025 ? ['Post','Post 2'] : ['Pre','Post','Post 2']).map(stage=><option key={stage} value={stage}>{stage}</option>)}</select>
           </Field>
           <Field label="REC Cohort" >
             <input value={recYear ? String(recYear) : 'Select REC to determine cohort'} readOnly />

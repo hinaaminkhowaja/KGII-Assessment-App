@@ -3129,8 +3129,8 @@ function getDashboardData(email) {
               ? (/^post\s*2$/i.test(appStageRaw) ? 'Post 2' : /^post$/i.test(appStageRaw) ? 'Post' : 'Pre')
               : 'Post';
           // Cohort rules come only from RECs_list_Phase_Wise StartingYear.
-          // 2026 intake is baseline-only; exclude all student Post stages.
-          if (cohort === 2026 && assessment !== 'Pre') return;
+          // For 2026 RECs, all submitted stages are treated as Pre baseline.
+          if (cohort === 2026) assessment = 'Pre';
           // Student Post 2 submissions belong to Cycle 2; keep their submission year independent of cohort year.
           const cycle = s.kind==='student-app' && /^post\s*2$/i.test(assessment) ? 'C2' : 'C1';
           const selectedThemeNumber = Number((theme.match(/[1-4]/) || [])[0]);

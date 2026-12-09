@@ -3148,7 +3148,7 @@ function getDashboardData(email) {
             if(isBlank&&!isStudentPre)return;
             const score=s.kind==='student-kobo'
               ? (isBlank?0:studentRatingScore_(raw))
-              : (isBlank?0:Number(raw));
+              : (isBlank?0:studentRatingScore_(raw));
             if(score===null||!Number.isFinite(score))return;
             if(s.kind==='student-kobo'){
               const themeNo=c.themeNo;

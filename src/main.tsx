@@ -2222,7 +2222,7 @@ const save = async (finishAssessment: boolean) => {
           {v.training === 'other' && <Field label="If other, please mention about training" required><input value={v.otherTraining} onChange={e => setV({ ...v, otherTraining: e.target.value })} /></Field>}
           <Field label="Cycle" required><select value={v.cycle || 'Cycle 1'} onChange={e => setV({ ...v, cycle: e.target.value, assessmentStage: '' })}><option value="Cycle 1">Cycle 1</option><option value="Cycle 2">Cycle 2</option></select></Field>
           <Field label="Assessment stage" required><select value={v.assessmentStage || ''} onChange={e => setV({ ...v, assessmentStage: e.target.value, ratings: { pre: '', post: '' } })}><option value="">Select</option><option value="Pre">Pre</option><option value="Post">Post</option>{(v.cycle || 'Cycle 1') === 'Cycle 1' && <option value="Both">Both</option>}</select></Field>
-        </div>}
+         </div>
         {(v.cycle || 'Cycle 1') === 'Cycle 1' && <>{lookupMsg && <p className="form-message">{lookupMsg}</p>}{lookupMatches.length > 0 && <section className="card"><h3>Previous Teacher Submissions</h3>{lookupMatches.map((item, index) => <div key={`${item.submissionId || 'record'}-${index}`} style={{borderBottom:'1px solid #ddd',padding:'12px 0'}}><strong>{item.name || v.teacherName}</strong><p>Theme: {item.themeName || 'Not recorded'}</p><p>Pre rating: {item.preRating ?? 'Not recorded'} · Post rating: {item.postRating ?? 'Not recorded'}</p><p>Submitted: {item.submittedAt || 'Date unavailable'}</p><p>Submission ID: {item.submissionId || 'Not recorded'}</p></div>)}</section>}
         {(v.cycle || 'Cycle 1') === 'Cycle 1' && <div className="survey-grid">
           <Field label="Select the theme" required>

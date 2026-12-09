@@ -1327,13 +1327,21 @@ function handleSurveyClassification_(e) {
   if (!startingYear) throw new Error('REC StartingYear was not found in RECs_list_Phase_Wise.');
 
   if (participantType.toLowerCase() === 'student') {
+    if (startingYear === 2025) {
+      const postReceived = ['T1','T2','T3','T4'].some(theme =>
+        recThemeHasAssessmentSubmission_(p.region,p.localBoard,p.rec,theme,'Post')
+      );
+      const assessment = postReceived ? 'Post 2' : 'Post';
+      return {success:true,assessment,startingYear,completedAssessments:{Post:postReceived},
+        classificationBasis:'2025 REC-level rule: any received Post theme advances the REC to Post 2'};
+    }
     if (!themeID) throw new Error('Theme is required for student assessment classification.');
     const completed = {
       Pre: recThemeHasAssessmentSubmission_(p.region,p.localBoard,p.rec,themeID,'Pre'),
       Post: recThemeHasAssessmentSubmission_(p.region,p.localBoard,p.rec,themeID,'Post'),
       'Post 2': recThemeHasAssessmentSubmission_(p.region,p.localBoard,p.rec,themeID,'Post 2')
     };
-    const sequence = startingYear === 2025 ? ['Pre','Post','Post 2'] : ['Pre','Post','Post 2'];
+    const sequence = ['Pre','Post','Post 2'];
     const assessment = sequence.find(stage=>!completed[stage]) || 'Post 2';
     return {success:true,assessment,startingYear,completedAssessments:completed,
       classificationBasis:'REC StartingYear + received submissions for selected theme'};

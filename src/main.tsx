@@ -721,24 +721,30 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
       const cohort=recCohortForStage(r,year,stage);
       return cohort===year;
     });
-    // Pre is a whole-student baseline: count each source submission once
-    // per REC, regardless of the four theme-expanded indicator groups.
-    // Post and Post 2 are collected theme by theme: count each source
-    // submission once per REC + theme, then add the theme totals.
-    // ChildName/student IDs are not used to merge separate submissions.
+    // 2026 is a baseline-only cohort. Count one per REC + theme:
+    // multiple children/submissions in the same theme count once, while
+    // different themes in the same REC count separately.
+    // 2025 Pre retains its source-submission counting rule.
+    // Post and Post 2 are counted once per REC + theme + source submission.
     const byRec=new Map<string,Set<string>>();
     const byRecTheme=new Map<string,Map<string,Set<string>>>();
+    const byRecUniqueTheme=new Map<string,Set<string>>();
     cohortRows.forEach(r=>{
       const recKey=[r.Region,r.LocalBoard,r.REC].map(v=>geoNorm(v)).join('||');
       const sourceRow=norm(r.SourceRow)||norm(r.SourceRecordID)||norm(r.RecordID);
-      if(!recKey.replace(/\|/g,'')||!sourceRow)return;
+      if(!recKey.replace(/\\|/g,'')||!sourceRow)return;
       const sourceKey=[r.SourceSheet||'Students Assessment',sourceRow].map(v=>norm(v).toLocaleLowerCase()).join('||');
-      if(stage==='Pre'){
+      const theme=norm(r.ThemeID).toLocaleLowerCase();
+      if(stage==='Pre'&&year===2026){
+        if(!theme)return;
+        const themes=byRecUniqueTheme.get(recKey)||new Set<string>();
+        themes.add(theme);
+        byRecUniqueTheme.set(recKey,themes);
+      }else if(stage==='Pre'){
         const submissions=byRec.get(recKey)||new Set<string>();
         submissions.add(sourceKey);
         byRec.set(recKey,submissions);
       }else{
-        const theme=norm(r.ThemeID).toLocaleLowerCase();
         if(!theme)return;
         const themes=byRecTheme.get(recKey)||new Map<string,Set<string>>();
         const submissions=themes.get(theme)||new Set<string>();
@@ -747,6 +753,7 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
         byRecTheme.set(recKey,themes);
       }
     });
+    if(stage==='Pre'&&year===2026)return [...byRecUniqueTheme.values()].reduce((total,themes)=>total+themes.size,0);
     if(stage==='Pre')return [...byRec.values()].reduce((total,submissions)=>total+submissions.size,0);
     return [...byRecTheme.values()].reduce((total,themes)=>
       total+[...themes.values()].reduce((themeTotal,submissions)=>themeTotal+submissions.size,0),0);

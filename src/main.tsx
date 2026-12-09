@@ -1990,7 +1990,6 @@ function TeacherSurvey({ refs, user, records = [], onRefresh }: { refs: Ref[]; u
   };
 
   const [v, setV] = useSurveyState('kgii_teacher_survey_draft', initial);
-  const [entryStarted, setEntryStarted] = useState(false);
   const [msg, setMsg] = useState('');
   const [saving, setSaving] = useState(false);
   
@@ -2207,11 +2206,10 @@ const save = async (finishAssessment: boolean) => {
           </>}
         </div>
 
-        <div className="survey-live-location"><GeoFields refs={refs} value={v} onChange={(x:any) => { if (x.region !== v.region || x.board !== v.board || x.rec !== v.rec) setEntryStarted(false); setV(x); }} /></div>
+        <div className="survey-live-location"><GeoFields refs={refs} value={v} onChange={(x:any) => setV(x)} /></div>
 
 
-        {v.rec && !entryStarted && <div className="form-actions"><button type="button" className="primary" onClick={() => setEntryStarted(true)}>Continue Data Entry</button></div>}
-        {entryStarted && <div className="survey-grid">
+        <div className="survey-grid">
           <Field label="Name of person filling this survey" required><input value={v.filler || ''} onChange={e => setV({ ...v, filler: e.target.value })} /></Field>
           <Field label="Designation of person filling this survey" required><select value={v.fillerDesignation || ''} onChange={e => setV({ ...v, fillerDesignation: e.target.value })}><option value="">Select designation</option>{['Coordinator', 'Educator', 'Teacher', 'Leader', 'Other'].map(option => <option key={option} value={option}>{option}</option>)}</select></Field>
           {v.fillerDesignation === 'Other' && <Field label="Please specify designation" required><input value={v.otherFillerDesignation || ''} onChange={e => setV({ ...v, otherFillerDesignation: e.target.value })} /></Field>}
@@ -2284,7 +2282,7 @@ const save = async (finishAssessment: boolean) => {
 </div>
 
             </>}
-        {entryStarted && v.cycle === 'Cycle 2' && <TeacherCycle2Form value={v} onChange={(x:any) => setV(x)} user={user} onRefresh={onRefresh} />}
+        {v.cycle === 'Cycle 2' && <TeacherCycle2Form value={v} onChange={(x:any) => setV(x)} user={user} onRefresh={onRefresh} />}
       </section>
 </div>
   );

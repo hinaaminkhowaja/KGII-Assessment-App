@@ -1902,7 +1902,7 @@ function TeacherCycle2Form({ value, onChange, user, onRefresh }: { value: any; o
 
   const submit = async () => {
     const assessmentDate = value.assessmentDate || new Date().toISOString().slice(0, 10);
-    if (!value.teacherName?.trim() || !value.positions?.length || !value.years || !value.training || (value.training === 'other' && !value.otherTraining?.trim()) || !value.filler?.trim() || !value.fillerDesignation || (value.fillerDesignation === 'Other' && !value.otherFillerDesignation?.trim()) || !value.assessmentStage) {
+    if (!value.teacherName?.trim() || !value.years || !value.training || (value.training === 'other' && !value.otherTraining?.trim()) || !value.filler?.trim() || !value.fillerDesignation || (value.fillerDesignation === 'Other' && !value.otherFillerDesignation?.trim()) || !value.assessmentStage) {
       setMsg('Please complete the required teacher and training details and select Pre or Post.');
       return;
     }
@@ -2046,7 +2046,6 @@ const save = async (finishAssessment: boolean) => {
       v.board &&
       v.rec &&
       v.teacherName?.trim() &&
-      v.positions.length &&
       v.years &&
       v.training &&
       (v.training !== 'other' || v.otherTraining?.trim()) &&
@@ -2214,7 +2213,7 @@ const save = async (finishAssessment: boolean) => {
           <Field label="Designation of person filling this survey" required><select value={v.fillerDesignation || ''} onChange={e => setV({ ...v, fillerDesignation: e.target.value })}><option value="">Select designation</option>{['Coordinator', 'Educator', 'Teacher', 'Leader', 'Other'].map(option => <option key={option} value={option}>{option}</option>)}</select></Field>
           {v.fillerDesignation === 'Other' && <Field label="Please specify designation" required><input value={v.otherFillerDesignation || ''} onChange={e => setV({ ...v, otherFillerDesignation: e.target.value })} /></Field>}
           <Field label="Name of teacher" required><input value={v.teacherName || ''} onChange={e => { setV({ ...v, teacherName: e.target.value }); setLookupMatches([]); setLookupMsg(''); }} /></Field>
-          <Field label="Position of teacher" required><div className="check-grid">
+          <Field label="Position of teacher"><div className="check-grid">
             {['ECED Coordinator', 'ECED Educator', 'ECED Teacher', 'Other'].map(a => <label className="check" key={a}><input type="checkbox" checked={v.positions.includes(a)} onChange={() => setV({ ...v, positions: v.positions.includes(a) ? v.positions.filter((x: string) => x !== a) : [...v.positions, a] })} /><span>{a}</span></label>)}
           </div></Field>
           <Field label="No. of years of teaching in RECs" required><select value={v.years} onChange={e => setV({ ...v, years: e.target.value })}><option value="">Select</option>{['0-1 year', '2-3 years', '3-5 years', '5-10 years', 'more than 10 years'].map(x => <option key={x}>{x}</option>)}</select></Field>

@@ -3122,11 +3122,11 @@ function getDashboardData(email) {
           // are accepted. Legacy/removed Post 3-Post 8 values cannot leak into
           // dashboard diagnostics or score calculations.
           if (s.kind === 'student-app' && appStageRaw &&
-              !/^(pre|post\s*2)$/i.test(appStageRaw)) return;
+              !/^(pre|post|post\s*2)$/i.test(appStageRaw)) return;
           let assessment = s.name === 'Students Pre Assessment'
             ? 'Pre'
             : s.kind === 'student-app'
-              ? (/^pre$/i.test(appStageRaw) ? 'Pre' : 'Post 2')
+              ? (/^post\s*2$/i.test(appStageRaw) ? 'Post 2' : /^post$/i.test(appStageRaw) ? 'Post' : 'Pre')
               : 'Post';
           // Student Post 2 submissions belong to Cycle 2; keep their submission year independent of cohort year.
           const cycle = s.kind==='student-app' && /^post\s*2$/i.test(assessment) ? 'C2' : 'C1';

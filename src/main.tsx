@@ -150,12 +150,15 @@ function cohortLookup(targetRecs:any[]=[]){
 }
 function cohortYearForRecord(r:Rec,targetRecs:any[]=[]){
  const participant=norm(r.ParticipantType).toLowerCase();
- if((participant==='student'&&assessmentIsPost2(r.Assessment))||isTeacherSkillRec(r))return 2025;
  const index=cohortLookup(targetRecs);
  const key=(v:any)=>norm(v).toLowerCase().replace(/\s*\|\s*/g,'|').replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim();
  const full=[r.Region,r.LocalBoard,r.REC].map(key).join('||');
  const m=String(r.REC||'').match(/^\s*(\d{3,})\s*\|/);
- return index.byKey.get(full)||(m?index.byCode.get(m[1]):0)||Number((r as any).CohortYear)||0;
+ const listedYear=index.byKey.get(full)||(m?index.byCode.get(m[1]):0);
+ // Trust the REC master first: Post 2 from a 2026 REC is still cohort 2026.
+ if(listedYear)return listedYear;
+ if((participant==='student'&&assessmentIsPost2(r.Assessment))||isTeacherSkillRec(r))return 2025;
+ return Number((r as any).CohortYear)||0;
 }
 function cycleToken(value:any){
  const v=norm(value).toUpperCase().replace(/[^A-Z0-9]/g,'');

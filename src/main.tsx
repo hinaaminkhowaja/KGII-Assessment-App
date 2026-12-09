@@ -1387,7 +1387,7 @@ function StudentSurvey({ refs, user, records = [], onRefresh }: { refs: Ref[]; u
   const [themeAssessment, setThemeAssessment] = useState(recYear===2026 ? 'Pre' : 'Post');
   const [classificationLoading, setClassificationLoading] = useState(false);
   const suggestedAssessment = recYear===2026 ? 'Pre' : recYear===2025 ? themeAssessment : (cycle==='Cycle 2'?'Post 2':'Pre');
-   const assignedAssessment = v.assessment || suggestedAssessment;
+   const assignedAssessment = recYear === 2026 ? 'Pre' : (v.assessment || suggestedAssessment);
   const phase = assignedAssessment;
   const [entryStarted, setEntryStarted] = useState(false);
   useEffect(() => { setEntryStarted(Boolean(v.rec)); }, [v.rec]);
@@ -1518,8 +1518,10 @@ const save = async (finishAssessment: boolean) => {
       assessment,
       cycleID: cycle
     });
-    if (classification?.assessment) {
+    if (recYear !== 2026 && classification?.assessment) {
       assessment = String(classification.assessment);
+    } else if (recYear === 2026) {
+      assessment = 'Pre';
     }
     // Cycle/Phase are legacy storage fields only; assessment classification
     // is determined by REC StartingYear and prior submissions, never by Cycle.
@@ -1776,7 +1778,7 @@ const save = async (finishAssessment: boolean) => {
           </Field>}
 
           <Field label="Assessment Stage" required>
-            <select value={assignedAssessment} onChange={e=>update({ ...v, assessment:e.target.value })}>{['Pre','Post','Post 2'].map(stage=><option key={stage} value={stage}>{stage}</option>)}</select>
+            <select value={assignedAssessment} disabled={recYear === 2026} onChange={e=>update({ ...v, assessment:e.target.value })}>{['Pre','Post','Post 2'].map(stage=><option key={stage} value={stage}>{stage}</option>)}</select>
           </Field>
           <Field label="REC Cohort" >
             <input value={recYear ? String(recYear) : 'Select REC to determine cohort'} readOnly />
@@ -2213,9 +2215,6 @@ const save = async (finishAssessment: boolean) => {
           <Field label="Designation of person filling this survey" required><select value={v.fillerDesignation || ''} onChange={e => setV({ ...v, fillerDesignation: e.target.value })}><option value="">Select designation</option>{['Coordinator', 'Educator', 'Teacher', 'Leader', 'Other'].map(option => <option key={option} value={option}>{option}</option>)}</select></Field>
           {v.fillerDesignation === 'Other' && <Field label="Please specify designation" required><input value={v.otherFillerDesignation || ''} onChange={e => setV({ ...v, otherFillerDesignation: e.target.value })} /></Field>}
           <Field label="Name of teacher" required><input value={v.teacherName || ''} onChange={e => { setV({ ...v, teacherName: e.target.value }); setLookupMatches([]); setLookupMsg(''); }} /></Field>
-          <Field label="Position of teacher"><div className="check-grid">
-            {['ECED Coordinator', 'ECED Educator', 'ECED Teacher', 'Other'].map(a => <label className="check" key={a}><input type="checkbox" checked={v.positions.includes(a)} onChange={() => setV({ ...v, positions: v.positions.includes(a) ? v.positions.filter((x: string) => x !== a) : [...v.positions, a] })} /><span>{a}</span></label>)}
-          </div></Field>
           <Field label="No. of years of teaching in RECs" required><select value={v.years} onChange={e => setV({ ...v, years: e.target.value })}><option value="">Select</option>{['0-1 year', '2-3 years', '3-5 years', '5-10 years', 'more than 10 years'].map(x => <option key={x}>{x}</option>)}</select></Field>
           <Field label="Training attended by ITREB" required><select value={v.training} onChange={e => setV({ ...v, training: e.target.value })}><option value="">Select</option>{["Teacher's training", 'refresher', 'No', 'other'].map(x => <option key={x}>{x}</option>)}</select></Field>
           {v.training === 'other' && <Field label="If other, please mention about training" required><input value={v.otherTraining} onChange={e => setV({ ...v, otherTraining: e.target.value })} /></Field>}

@@ -740,20 +740,20 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
       const cohort=recCohortForStage(r,year,stage);
       return cohort===year;
     });
-    // Count students by REC + child + theme. Repeated submissions for the
-    // same child/theme count once; one child assessed in two themes counts twice.
-    // 2026 is still Pre-only through the cohort-stage filter above.
-    const childThemeKeys=new Set<string>();
+    // Count each child once per REC and assessment stage, regardless of
+    // how many themes or indicator rows are recorded for that child.
+    // Repeated submissions for the same child/REC count once.
+    const uniqueChildren=new Set<string>();
     cohortRows.forEach(r=>{
       const recKey=[r.Region,r.LocalBoard,r.REC].map(v=>geoNorm(v)).join('||');
+      if(!recKey.replace(/\\|/g,''))return;
       const child=norm((r as any).StudentID||r.ChildName).toLocaleLowerCase();
-      const theme=norm(r.ThemeID).toLocaleLowerCase();
-      if(!recKey.replace(/\\|/g,'')||!theme)return;
-      // Keep records with no child identifier distinct rather than merging them.
+      // Source row fallback keeps unidentified submissions distinct while
+      // collapsing the repeated indicator rows belonging to one submission.
       const fallback=[r.SourceSheet||'Students Assessment',r.SourceRow||r.SourceRecordID||r.RecordID].map(v=>norm(v).toLocaleLowerCase()).join('||');
-      childThemeKeys.add([recKey,child||fallback,theme].join('||'));
+      uniqueChildren.add([recKey,child||fallback].join('||'));
     });
-    return childThemeKeys.size;
+    return uniqueChildren.size;
   };
   // Count source submissions, not expanded indicator rows. Content is counted
   // separately for each teacher/theme submission; skills once per teacher submission.

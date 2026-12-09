@@ -2170,7 +2170,7 @@ const save = async (finishAssessment: boolean) => {
           <h3>Survey Details</h3>
           <p><strong>Region:</strong> {displayGeo(v.region)||'Not selected'}　<strong>Local Board:</strong> {v.board||'Not selected'}　<strong>REC:</strong> {v.rec||'Not selected'}</p>
           <p><strong>Teacher:</strong> {v.teacherName||'Not entered'}　<strong>Form completed by:</strong> {v.filler||'Not entered'}　<strong>Designation:</strong> {v.fillerDesignation==='Other'?(v.otherFillerDesignation||'Other'):v.fillerDesignation||'Not entered'}</p>
-          <p><strong>Position:</strong> {(v.positions||[]).join(', ')||'Not selected'}　<strong>Teaching experience:</strong> {v.years||'Not selected'}</p>
+           <p><strong>Teaching experience:</strong> {v.years||'Not selected'}</p>
           <p><strong>Training:</strong> {v.training||'Not selected'}　<strong>Cycle:</strong> {v.cycle||'Cycle 1'}{v.assessmentStage?<>　<strong>Assessment stage:</strong> {v.assessmentStage}</>:null}</p>
         </div>
         <div className="survey-print-complete">

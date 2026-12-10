@@ -48,6 +48,10 @@ function doGet(e) {
       case 'access':
         result = handleApiAccess(e);
         break;
+
+      case 'loginactivity':
+        result = handleApiLoginActivity(e);
+        break;
       
       case 'pushsubscriptions':
         result = handleListPushSubscriptions(e);
@@ -528,7 +532,7 @@ function login(email) {
     }
   }
 
-  // Update LastLogin only after all login checks pass.
+  // Update LastLogin and append a separate audit event only after all login checks pass.
   try {
     updateLastLogin(user.email);
   } catch (error) {
@@ -537,6 +541,12 @@ function login(email) {
       success: false,
       message: 'Login could not be completed because the last-login timestamp could not be saved. Please contact the administrator.'
     };
+  }
+  try {
+    recordLoginActivity_(user);
+  } catch (error) {
+    // Keep a valid sign-in available even if the audit sheet is temporarily unavailable.
+    console.error('Login activity could not be recorded: ' + error.message);
   }
 
   return {
@@ -783,6 +793,47 @@ function handleApiAccess(e) {
     success: true,
     access: getAllAccess()
   };
+}
+
+function recordLoginActivity_(user) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheetName = 'APP_Login_Activity';
+  let sheet = ss.getSheetByName(sheetName);
+  if (!sheet) {
+    sheet = ss.insertSheet(sheetName);
+    sheet.appendRow(['LoginAt', 'Name', 'Email', 'Role']);
+    sheet.setFrozenRows(1);
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(['LoginAt', 'Name', 'Email', 'Role']);
+    sheet.setFrozenRows(1);
+  }
+  sheet.appendRow([new Date(), clean(user.name), normalizeEmail(user.email), clean(user.role)]);
+  const row = sheet.getLastRow();
+  sheet.getRange(row, 1).setNumberFormat('dd/MM/yyyy hh:mm:ss AM/PM');
+  SpreadsheetApp.flush();
+}
+
+function handleApiLoginActivity(e) {
+  const email = getApiEmail(e);
+  const admin = requireAdmin(email);
+  if (!admin.success) return admin;
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('APP_Login_Activity');
+  if (!sheet || sheet.getLastRow() < 2) return {success:true, activity:[]};
+  const values = sheet.getDataRange().getValues();
+  const headers = values[0].map(value => String(value || '').trim());
+  const col = name => headers.indexOf(name);
+  const dateCol = col('LoginAt'), nameCol = col('Name'), emailCol = col('Email'), roleCol = col('Role');
+  if ([dateCol,nameCol,emailCol,roleCol].some(index => index < 0)) {
+    throw new Error('APP_Login_Activity headers are incorrect. Expected LoginAt, Name, Email and Role.');
+  }
+  const activity = values.slice(1).filter(row => row[emailCol]).map(row => ({
+    loginAt: row[dateCol] instanceof Date ? row[dateCol].toISOString() : String(row[dateCol] || ''),
+    name: String(row[nameCol] || ''),
+    email: String(row[emailCol] || ''),
+    role: String(row[roleCol] || '')
+  })).sort((a,b) => new Date(b.loginAt).getTime() - new Date(a.loginAt).getTime());
+  return {success:true, activity};
 }
 
 

@@ -3376,7 +3376,7 @@ function diagnoseStudentPost2_7602() {
   const values = sheet.getDataRange().getValues();
   if (values.length < 2) throw new Error('APP_Student_Surveys has no data rows.');
   const headers = values[0].map(v => String(v == null ? '' : v).trim());
-  const headerKey = v => String(v == null ? '' : v).replace(/\\u00a0/g, ' ').trim().replace(/\\s+/g, ' ').toLowerCase();
+  const headerKey = v => String(v == null ? '' : v).replace(/\u00a0/g, ' ').trim().replace(/\s+/g, ' ').toLowerCase();
   const index = names => {
     for (const name of names) {
       const i = headers.findIndex(h => headerKey(h) === headerKey(name));
@@ -3392,9 +3392,9 @@ function diagnoseStudentPost2_7602() {
   const assessmentIndex = index(['Assessment','AssessmentStage','Select when this assessment conducted']);
   const themeIndex = index(['ThemeName']);
   const indicatorColumns = headers.map((name, i) => ({name, i}))
-    .filter(x => /^Theme\\s*[1-4]\\s*:\\s*(UA|A)\\s*\\d+$/i.test(x.name));
+    .filter(x => /^Theme\s*[1-4]\s*:\s*(UA|A)\s*\d+$/i.test(x.name));
   const matchingRows = values.slice(1).map((row, i) => ({row, sheetRow:i+2}))
-    .filter(x => /^7602\\s*\\|/i.test(String(recIndex < 0 ? '' : x.row[recIndex] || '').trim()));
+    .filter(x => /^7602\s*\|/i.test(String(recIndex < 0 ? '' : x.row[recIndex] || '').trim()));
   const rawStageCounts = {};
   const rawThemeCounts = {};
   let rowsWithPost2 = 0;
@@ -3405,7 +3405,7 @@ function diagnoseStudentPost2_7602() {
     const theme = String(get(row,['ThemeName']) || '').trim();
     rawStageCounts[stage || '(blank)'] = (rawStageCounts[stage || '(blank)'] || 0) + 1;
     rawThemeCounts[theme || '(blank)'] = (rawThemeCounts[theme || '(blank)'] || 0) + 1;
-    if (/^post\\s*2$/i.test(stage)) {
+    if (/^post\s*2$/i.test(stage)) {
       rowsWithPost2++;
       indicatorColumns.forEach(col => {
         const v = row[col.i];
@@ -3434,7 +3434,7 @@ function diagnoseStudentPost2_7602() {
           dashboard.records.forEach(record => {
             const rec = String(recCol < 0 ? '' : record[recCol] || '').trim();
             const source = String(sourceCol < 0 ? '' : record[sourceCol] || '').trim();
-            if (source !== 'APP_Student_Surveys' || !/^7602\\s*\\|/i.test(rec)) return;
+            if (source !== 'APP_Student_Surveys' || !/^7602\s*\|/i.test(rec)) return;
             emitted.count++;
             const add = (obj, key) => { key = String(key || '(blank)'); obj[key] = (obj[key] || 0) + 1; };
             add(emitted.stages, stageCol < 0 ? '' : record[stageCol]);

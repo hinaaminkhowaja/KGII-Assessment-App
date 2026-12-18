@@ -3091,9 +3091,14 @@ function getDashboardData(email) {
         masterByRecName.get([geoKey(region),recName].join('|'));
       const storedAssessment=clean(val(r,h,['Assessment','AssessmentStage','Select when this assessment conducted']));
       let cohort=masterRec?masterRec.StartingYear:'';
-      // Stage is the reliable fallback for APP cohort classification:
-      // Post 2+ belongs to the 2025 follow-up cohort; Pre belongs to 2026 intake.
-      if(!cohort && (s.kind==='student-app'||s.kind==='teacher-app'||s.kind==='teacher-c2')){
+      // For student-app submissions, the explicit Assessment selection is
+      // authoritative for the two programme cohorts: Post 2 is the 2025
+      // follow-up round; Pre is the 2026 baseline. This prevents a mismatched
+      // REC directory lookup from reclassifying a recorded Post 2 as 2026 Pre.
+      if(s.kind==='student-app'){
+        if(/^post\s*2$/i.test(storedAssessment))cohort=2025;
+        else if(/^pre(?:\s*assessment)?$/i.test(storedAssessment))cohort=2026;
+      } else if(!cohort && (s.kind==='teacher-app'||s.kind==='teacher-c2')){
         if(/^post\s*2$/i.test(storedAssessment))cohort=2025;
         else if(/^pre(?:\s*assessment)?$/i.test(storedAssessment))cohort=2026;
       }

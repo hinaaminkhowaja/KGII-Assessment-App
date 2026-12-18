@@ -3298,6 +3298,14 @@ function getDashboardData(email) {
     if (norm(record[4]).toLowerCase() !== 'student' ||
         Number(record[3]) !== 2025 ||
         !/^post(?:\\s*2)?$/i.test(norm(record[5]))) return;
+    // APP_Student_Surveys has an explicit Assessment dropdown. Preserve an
+    // explicitly selected Post 2 stage: date sequencing is a fallback for
+    // Kobo Post submissions and must never downgrade a confirmed app stage.
+    if (record[16] === 'APP_Student_Surveys' && /^post\\s*2$/i.test(norm(record[5]))) {
+      record[5] = 'Post 2';
+      record[1] = 'C2';
+      return;
+    }
     const month = submissionMonthBySourceRow.get(norm(record[16]) + '|' + norm(record[17]));
     if (!month) return;
     const firstMonth = firstPostMonthByGroup.get(studentPostGroupKey(record));

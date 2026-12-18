@@ -3182,11 +3182,6 @@ function getDashboardData(email) {
           const appStageRaw = s.kind === 'student-app'
             ? clean(val(r,h,['Assessment','AssessmentStage','Select when this assessment conducted']))
             : '';
-          // Only the two student-app stages currently supported by the programme
-          // are accepted. Legacy/removed Post 3-Post 8 values cannot leak into
-          // dashboard diagnostics or score calculations.
-          if (s.kind === 'student-app' && appStageRaw &&
-              !/^(pre|post|post\s*2)$/i.test(appStageRaw)) return;
           const selectedThemeNumber = Number((theme.match(/[1-4]/) || [])[0]);
           // APP student survey stage is determined by the theme with submitted
           // indicator data: Themes 1-2 are Post 2; Themes 3-4 are Post through

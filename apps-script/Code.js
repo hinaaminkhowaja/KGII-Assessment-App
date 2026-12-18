@@ -3250,6 +3250,55 @@ function getDashboardData(email) {
       }
     });
   });
+  // Classify 2025 student Post rounds by REC + theme + submission month.
+  // The first month containing Post data is Post; any later month for that
+  // same REC/theme is Post 2, regardless of how many children were submitted.
+  // Grouping by month keeps submissions entered on different days in one
+  // assessment round together (e.g. all March rows remain Post).
+  const studentPostMonthsByGroup = new Map();
+  const submissionMonthBySourceRow = new Map();
+  loaded.forEach(item => {
+    const h = item.headers;
+    const dateIndex = h.findIndex(name =>
+      ['start','submittedat','submissiondate','assessmentdate','createdat','end'].includes(norm(name).toLowerCase())
+    );
+    if (dateIndex < 0) return;
+    item.rows.forEach((row, index) => {
+      const rawDate = row[dateIndex];
+      const parsed = rawDate instanceof Date ? rawDate : new Date(rawDate);
+      if (!rawDate || isNaN(parsed.getTime())) return;
+      const month = Utilities.formatDate(parsed, Session.getScriptTimeZone(), 'yyyy-MM');
+      submissionMonthBySourceRow.set(item.source.name + '|' + (index + 2), month);
+    });
+  });
+  const studentPostGroupKey = record =>
+    [geoKey(record[6]), geoKey(record[7]), geoKey(record[8]), norm(record[11])].join('|');
+  records.forEach(record => {
+    if (norm(record[4]).toLowerCase() !== 'student' ||
+        Number(record[3]) !== 2025 ||
+        !/^post(?:\\s*2)?$/i.test(norm(record[5]))) return;
+    const month = submissionMonthBySourceRow.get(norm(record[16]) + '|' + norm(record[17]));
+    if (!month) return;
+    const key = studentPostGroupKey(record);
+    if (!studentPostMonthsByGroup.has(key)) studentPostMonthsByGroup.set(key, new Set());
+    studentPostMonthsByGroup.get(key).add(month);
+  });
+  const firstPostMonthByGroup = new Map();
+  studentPostMonthsByGroup.forEach((months, key) => {
+    firstPostMonthByGroup.set(key, [...months].sort()[0]);
+  });
+  records.forEach(record => {
+    if (norm(record[4]).toLowerCase() !== 'student' ||
+        Number(record[3]) !== 2025 ||
+        !/^post(?:\\s*2)?$/i.test(norm(record[5]))) return;
+    const month = submissionMonthBySourceRow.get(norm(record[16]) + '|' + norm(record[17]));
+    if (!month) return;
+    const firstMonth = firstPostMonthByGroup.get(studentPostGroupKey(record));
+    if (!firstMonth) return;
+    record[5] = month > firstMonth ? 'Post 2' : 'Post';
+    record[1] = record[5] === 'Post 2' ? 'C2' : 'C1';
+  });
+
   // Per-source diagnostics make it possible to verify that each app survey
   // sheet is read and expanded into dashboard rows without exposing names.
   const recordsBySource=Object.create(null);

@@ -3082,7 +3082,7 @@ function getDashboardData(email) {
       const board=clean(val(r,h,['LocalBoard','Local Board (Standardized)','Local Board','Name of Local Board']));
       const rec=clean(val(r,h,['REC','REC (Standardized)','Name of RECs','Name of REC']));
       if(!region||!board||!rec||!allowed(region,board,rec))return;
-      const submitted=val(r,h,['start','Start','SubmittedAt','SubmissionDate','AssessmentDate','CreatedAt','end','End']);
+      const submitted=val(r,h,['_submission_time','SubmissionTime','Submission Timestamp','Timestamp','SubmittedAt','SubmissionDate','AssessmentDate','CreatedAt','end','End','start','Start']);
       const date=dateOf(submitted);const submissionYear=yearOf(submitted)||yearOf(val(r,h,['end','End']))||yearOf(val(r,h,['Year']));
       const recName=geoKey(rec.replace(/^\s*\d+\s*\|\s*/,''));
       const masterRec=masterMap.get([geoKey(region),geoKey(board),geoKey(rec)].join('|')) ||
@@ -3256,11 +3256,10 @@ function getDashboardData(email) {
       }
     });
   });
-  // Classify 2025 student Post rounds by REC + theme + submission month.
-  // The first month containing Post data is Post; any later month for that
-  // same REC/theme is Post 2, regardless of how many children were submitted.
-  // Grouping by month keeps submissions entered on different days in one
-  // assessment round together (e.g. all March rows remain Post).
+  // Classify student Post rounds by REC + theme + the actual submission timestamp.
+  // Kobo's _submission_time is preferred over interview start/end timestamps.
+  // The earliest submission month for each REC/theme is Post; a later month
+  // is Post 2, regardless of child count or how many days the round spans.
   const studentPostMonthsByGroup = new Map();
   const submissionMonthBySourceRow = new Map();
   loaded.forEach(item => {
@@ -3268,7 +3267,7 @@ function getDashboardData(email) {
     // Try every supported submission-date field per row. Some Kobo exports
     // contain a blank start value but a valid end value; choosing one column
     // for the whole sheet silently left those submissions unclassified.
-    const dateIndexes = ['start','submittedat','submissiondate','assessmentdate','createdat','end']
+    const dateIndexes = ['_submission_time','submissiontime','submission timestamp','timestamp','submittedat','submissiondate','assessmentdate','createdat','end','start']
       .map(name => h.findIndex(header => norm(header) === name))
       .filter(index => index >= 0);
     if (!dateIndexes.length) return;

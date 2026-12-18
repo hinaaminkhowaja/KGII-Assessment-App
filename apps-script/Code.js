@@ -1379,12 +1379,11 @@ function handleSurveyClassification_(e) {
 
   if (participantType.toLowerCase() === 'student') {
     if (startingYear === 2025) {
-      const postReceived = ['T1','T2','T3','T4'].some(theme =>
-        recThemeHasAssessmentSubmission_(p.region,p.localBoard,p.rec,theme,'Post')
-      );
+      if (!themeID) throw new Error('Theme is required for 2025 student assessment classification.');
+      const postReceived = recThemeHasAssessmentSubmission_(p.region,p.localBoard,p.rec,themeID,'Post');
       const assessment = postReceived ? 'Post 2' : 'Post';
       return {success:true,assessment,startingYear,completedAssessments:{Post:postReceived},
-        classificationBasis:'2025 REC-level rule: any received Post theme advances the REC to Post 2'};
+        classificationBasis:'2025 REC + selected theme: an earlier Post submission advances later submissions for this same theme to Post 2'};
     }
     if (!themeID) throw new Error('Theme is required for student assessment classification.');
     const completed = {
@@ -3259,14 +3258,22 @@ function getDashboardData(email) {
   const submissionMonthBySourceRow = new Map();
   loaded.forEach(item => {
     const h = item.headers;
-    const dateIndex = h.findIndex(name =>
-      ['start','submittedat','submissiondate','assessmentdate','createdat','end'].includes(norm(name).toLowerCase())
-    );
-    if (dateIndex < 0) return;
+    // Try every supported submission-date field per row. Some Kobo exports
+    // contain a blank start value but a valid end value; choosing one column
+    // for the whole sheet silently left those submissions unclassified.
+    const dateIndexes = ['start','submittedat','submissiondate','assessmentdate','createdat','end']
+      .map(name => h.findIndex(header => norm(header) === name))
+      .filter(index => index >= 0);
+    if (!dateIndexes.length) return;
     item.rows.forEach((row, index) => {
-      const rawDate = row[dateIndex];
-      const parsed = rawDate instanceof Date ? rawDate : new Date(rawDate);
-      if (!rawDate || isNaN(parsed.getTime())) return;
+      let parsed = null;
+      for (const dateIndex of dateIndexes) {
+        const rawDate = row[dateIndex];
+        if (!rawDate) continue;
+        const candidate = rawDate instanceof Date ? rawDate : new Date(rawDate);
+        if (!isNaN(candidate.getTime())) { parsed = candidate; break; }
+      }
+      if (!parsed) return;
       const month = Utilities.formatDate(parsed, Session.getScriptTimeZone(), 'yyyy-MM');
       submissionMonthBySourceRow.set(item.source.name + '|' + (index + 2), month);
     });

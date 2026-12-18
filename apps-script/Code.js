@@ -3192,14 +3192,15 @@ function getDashboardData(email) {
           let assessment = s.name === 'Students Pre Assessment'
             ? 'Pre'
             : s.kind === 'student-app'
-              ? (selectedThemeNumber <= 2 ? 'Post 2' : (selectedThemeNumber >= 3 && appBeforeYearEnd ? 'Post' : ''))
+              ? (Number(cohort) === 2026
+                  ? 'Pre'
+                  : Number(cohort) === 2025
+                    ? (selectedThemeNumber <= 2 ? 'Post 2' : (selectedThemeNumber >= 3 && appBeforeYearEnd ? 'Post' : ''))
+                    : '')
               : 'Post';
           if (!assessment) return;
-          const isExplicitAppPost2 = s.kind==='student-app' && assessment === 'Post 2';
-          if (s.kind==='student-app') cohort = 2025;
-          else if (cohort === 2026 && !isExplicitAppPost2) assessment = 'Pre';
-          if (isExplicitAppPost2) cohort = 2025;
-          const cycle = s.kind==='student-app' ? (assessment === 'Post 2' ? 'C2' : 'C1') : 'C1';
+          const isExplicitAppPost2 = s.kind==='student-app' && Number(cohort) === 2025 && assessment === 'Post 2';
+          const cycle = s.kind==='student-app' && isExplicitAppPost2 ? 'C2' : 'C1';
           const columnsForTheme = s.kind === 'student-kobo'
             ? koboRubricCols.filter(c=>c.themeNo===selectedThemeNumber)
             : appNumericCols.filter(c=>{
@@ -3307,9 +3308,9 @@ function getDashboardData(email) {
     // explicitly selected Post 2 stage: date sequencing is a fallback for
     // Kobo Post submissions and must never downgrade a confirmed app stage.
     if (record[16] === 'APP_Student_Surveys') {
-      // APP theme-based classification is final; do not apply Kobo date sequencing.
+      // APP survey classification is based on the REC's StartingYear:
+      // 2025 theme-based Post/Post 2 rules and 2026 Pre remain distinct.
       record[1] = record[5] === 'Post 2' ? 'C2' : 'C1';
-      record[3] = 2025;
       return;
     }
     const month = submissionMonthBySourceRow.get(norm(record[16]) + '|' + norm(record[17]));

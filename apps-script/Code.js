@@ -3365,6 +3365,121 @@ function getDashboardData(email) {
 }
 
 /**
+ * Temporary diagnostic for the missing 2025 Post 2 records at REC 7602.
+ * Run from the Apps Script editor and inspect the execution log.
+ * Reports counts and field values only; no child names or personal data.
+ */
+function diagnoseStudentPost2_7602() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName('APP_Student_Surveys');
+  if (!sheet) throw new Error('APP_Student_Surveys sheet was not found.');
+  const values = sheet.getDataRange().getValues();
+  if (values.length < 2) throw new Error('APP_Student_Surveys has no data rows.');
+  const headers = values[0].map(v => String(v == null ? '' : v).trim());
+  const headerKey = v => String(v == null ? '' : v).replace(/\\u00a0/g, ' ').trim().replace(/\\s+/g, ' ').toLowerCase();
+  const index = names => {
+    for (const name of names) {
+      const i = headers.findIndex(h => headerKey(h) === headerKey(name));
+      if (i >= 0) return i;
+    }
+    return -1;
+  };
+  const get = (row, names) => {
+    const i = index(names);
+    return i < 0 ? '' : row[i];
+  };
+  const recIndex = index(['REC']);
+  const assessmentIndex = index(['Assessment','AssessmentStage','Select when this assessment conducted']);
+  const themeIndex = index(['ThemeName']);
+  const indicatorColumns = headers.map((name, i) => ({name, i}))
+    .filter(x => /^Theme\\s*[1-4]\\s*:\\s*(UA|A)\\s*\\d+$/i.test(x.name));
+  const matchingRows = values.slice(1).map((row, i) => ({row, sheetRow:i+2}))
+    .filter(x => /^7602\\s*\\|/i.test(String(recIndex < 0 ? '' : x.row[recIndex] || '').trim()));
+  const rawStageCounts = {};
+  const rawThemeCounts = {};
+  let rowsWithPost2 = 0;
+  let post2NonblankRatings = 0;
+  let post2NumericRatings = 0;
+  matchingRows.forEach(({row}) => {
+    const stage = String(get(row,['Assessment','AssessmentStage','Select when this assessment conducted']) || '').trim();
+    const theme = String(get(row,['ThemeName']) || '').trim();
+    rawStageCounts[stage || '(blank)'] = (rawStageCounts[stage || '(blank)'] || 0) + 1;
+    rawThemeCounts[theme || '(blank)'] = (rawThemeCounts[theme || '(blank)'] || 0) + 1;
+    if (/^post\\s*2$/i.test(stage)) {
+      rowsWithPost2++;
+      indicatorColumns.forEach(col => {
+        const v = row[col.i];
+        if (v !== '' && v !== null && v !== undefined) {
+          post2NonblankRatings++;
+          if (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 3) post2NumericRatings++;
+        }
+      });
+    }
+  });
+  let emitted = {count:0, stages:{}, cycles:{}, cohorts:{}, themes:{}, sampleRows:[]};
+  try {
+    const users = ss.getSheetByName(CONFIG.USERS_SHEET);
+    if (users) {
+      const u = users.getDataRange().getValues();
+      const uh = (u[0] || []).map(v => String(v || '').trim().toLowerCase());
+      const emailCol = uh.indexOf('email'), roleCol = uh.indexOf('role');
+      const adminRow = u.slice(1).find(r => String(roleCol < 0 ? '' : r[roleCol]).trim().toLowerCase() === 'admin');
+      const adminEmail = adminRow && emailCol >= 0 ? String(adminRow[emailCol] || '').trim() : '';
+      if (adminEmail) {
+        const dashboard = getDashboardData(adminEmail);
+        if (dashboard && dashboard.success && Array.isArray(dashboard.records)) {
+          const dh = dashboard.headers || [];
+          const di = name => dh.findIndex(h => String(h || '').replace(/[^a-z0-9]/gi,'').toLowerCase() === String(name).replace(/[^a-z0-9]/gi,'').toLowerCase());
+          const recCol = di('REC'), sourceCol = di('SourceSheet'), stageCol = di('Assessment'), cycleCol = di('CycleID'), cohortCol = di('CohortYear'), themeCol = di('ThemeID'), rowCol = di('SourceRow');
+          dashboard.records.forEach(record => {
+            const rec = String(recCol < 0 ? '' : record[recCol] || '').trim();
+            const source = String(sourceCol < 0 ? '' : record[sourceCol] || '').trim();
+            if (source !== 'APP_Student_Surveys' || !/^7602\\s*\\|/i.test(rec)) return;
+            emitted.count++;
+            const add = (obj, key) => { key = String(key || '(blank)'); obj[key] = (obj[key] || 0) + 1; };
+            add(emitted.stages, stageCol < 0 ? '' : record[stageCol]);
+            add(emitted.cycles, cycleCol < 0 ? '' : record[cycleCol]);
+            add(emitted.cohorts, cohortCol < 0 ? '' : record[cohortCol]);
+            add(emitted.themes, themeCol < 0 ? '' : record[themeCol]);
+            if (emitted.sampleRows.length < 5) emitted.sampleRows.push({
+              sourceRow: rowCol < 0 ? '' : record[rowCol],
+              assessment: stageCol < 0 ? '' : record[stageCol],
+              cycle: cycleCol < 0 ? '' : record[cycleCol],
+              cohortYear: cohortCol < 0 ? '' : record[cohortCol],
+              theme: themeCol < 0 ? '' : record[themeCol]
+            });
+          });
+        } else {
+          emitted.dashboardError = dashboard && dashboard.message ? dashboard.message : 'Dashboard records were not returned.';
+        }
+      } else {
+        emitted.dashboardError = 'No Admin account was found in APP_Users; raw-sheet checks are still valid.';
+      }
+    }
+  } catch (err) {
+    emitted.dashboardError = String(err && err.message ? err.message : err);
+  }
+  const report = {
+    sheetFound: true,
+    totalDataRows: values.length - 1,
+    RECFieldFound: recIndex >= 0,
+    assessmentFieldFound: assessmentIndex >= 0,
+    themeFieldFound: themeIndex >= 0,
+    matchingREC7602Rows: matchingRows.length,
+    rawAssessmentCounts: rawStageCounts,
+    rawThemeCounts: rawThemeCounts,
+    indicatorHeaderCount: indicatorColumns.length,
+    indicatorHeaders: indicatorColumns.map(x => x.name),
+    matchingPost2Rows: rowsWithPost2,
+    post2NonblankIndicatorRatings: post2NonblankRatings,
+    post2NumericIndicatorRatings: post2NumericRatings,
+    emittedDashboardRecordsForREC7602: emitted
+  };
+  Logger.log(JSON.stringify(report, null, 2));
+  return report;
+}
+
+/**
  * One-time cleanup: remove temporary assessment helper columns from source sheets.
  * Safe to run repeatedly; original assessment data columns are preserved.
  */

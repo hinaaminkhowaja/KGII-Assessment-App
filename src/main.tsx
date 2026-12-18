@@ -158,8 +158,8 @@ function cohortYearForRecord(r:Rec,targetRecs:any[]=[]){
  // Keep frontend cohort classification consistent with Apps Script:
  // APP student surveys carry an explicit stage that determines the intended
  // programme cohort (Post 2 = 2025 follow-up; Pre = 2026 baseline).
- const sourceSheet=String((r as any).SourceSheet||'');
- if(participant==='student'&&sourceSheet==='APP_Student_Surveys'){
+ const sourceSheet=String((r as any).SourceSheet||'').trim().toLowerCase();
+ if(participant==='student'&&sourceSheet==='app_student_surveys'){
    if(assessmentIsPost2(r.Assessment))return 2025;
    if(assessmentIs(r.Assessment,'Pre'))return 2026;
  }

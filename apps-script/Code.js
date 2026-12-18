@@ -3169,7 +3169,7 @@ function getDashboardData(email) {
           ? ['Theme 1','Theme 2','Theme 3','Theme 4']
           : s.kind==='student-app'
             ? [...new Set(appNumericCols.filter(c=>r[c.j]!==''&&r[c.j]!==null&&r[c.j]!==undefined)
-                .map(c=>'Theme '+Number((c.name.match(/^Theme\\s*([1-4])/i)||[])[1])))]
+                .map(c=>'Theme '+Number((c.name.match(/^Theme\s*([1-4])/i)||[])[1])))]
             : [...new Set(koboRubricCols.filter(c=>r[c.j]!==''&&r[c.j]!==null&&r[c.j]!==undefined).map(c=>'Theme '+c.themeNo))];
         themeNames.filter(Boolean).forEach(theme=>{
           // Assessment stages are determined from the source sheet and its explicit

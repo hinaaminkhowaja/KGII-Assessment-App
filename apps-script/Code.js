@@ -3288,7 +3288,6 @@ function getDashboardData(email) {
     [geoKey(record[6]), geoKey(record[7]), geoKey(record[8]), norm(record[11])].join('|');
   records.forEach(record => {
     if (norm(record[4]).toLowerCase() !== 'student' ||
-        Number(record[3]) !== 2025 ||
         !/^post(?:\s*2)?$/i.test(norm(record[5]))) return;
     const month = submissionMonthBySourceRow.get(norm(record[16]) + '|' + norm(record[17]));
     if (!month) return;
@@ -3302,7 +3301,6 @@ function getDashboardData(email) {
   });
   records.forEach(record => {
     if (norm(record[4]).toLowerCase() !== 'student' ||
-        Number(record[3]) !== 2025 ||
         !/^post(?:\s*2)?$/i.test(norm(record[5]))) return;
     // APP_Student_Surveys has an explicit Assessment dropdown. Preserve an
     // explicitly selected Post 2 stage: date sequencing is a fallback for
@@ -3318,6 +3316,9 @@ function getDashboardData(email) {
     if (!firstMonth) return;
     record[5] = month > firstMonth ? 'Post 2' : 'Post';
     record[1] = record[5] === 'Post 2' ? 'C2' : 'C1';
+    // Timestamp classification is authoritative for the follow-up round.
+    // Do not let a missing or incorrect REC StartingYear hide Post 2.
+    if (record[5] === 'Post 2') record[3] = 2025;
   });
 
   // Per-source diagnostics make it possible to verify that each app survey

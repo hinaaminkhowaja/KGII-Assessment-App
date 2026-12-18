@@ -155,7 +155,14 @@ function cohortYearForRecord(r:Rec,targetRecs:any[]=[]){
  const full=[r.Region,r.LocalBoard,r.REC].map(key).join('||');
  const m=String(r.REC||'').match(/^\s*(\d{3,})\s*\|/);
  const listedYear=index.byKey.get(full)||(m?index.byCode.get(m[1]):0);
- // Trust the REC master first: Post 2 from a 2026 REC is still cohort 2026.
+ // Keep frontend cohort classification consistent with Apps Script:
+ // APP student surveys carry an explicit stage that determines the intended
+ // programme cohort (Post 2 = 2025 follow-up; Pre = 2026 baseline).
+ const sourceSheet=String((r as any).SourceSheet||'');
+ if(participant==='student'&&sourceSheet==='APP_Student_Surveys'){
+   if(assessmentIsPost2(r.Assessment))return 2025;
+   if(assessmentIs(r.Assessment,'Pre'))return 2026;
+ }
  if(listedYear)return listedYear;
  if((participant==='student'&&assessmentIsPost2(r.Assessment))||isTeacherSkillRec(r))return 2025;
  return Number((r as any).CohortYear)||0;

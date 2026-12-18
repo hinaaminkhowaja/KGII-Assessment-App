@@ -3168,7 +3168,8 @@ function getDashboardData(email) {
         const themeNames = isStudentPre
           ? ['Theme 1','Theme 2','Theme 3','Theme 4']
           : s.kind==='student-app'
-            ? [directThemeId_(clean(val(r,h,['ThemeName'])))]
+            ? [...new Set(appNumericCols.filter(c=>r[c.j]!==''&&r[c.j]!==null&&r[c.j]!==undefined)
+                .map(c=>'Theme '+Number((c.name.match(/^Theme\\s*([1-4])/i)||[])[1])))]
             : [...new Set(koboRubricCols.filter(c=>r[c.j]!==''&&r[c.j]!==null&&r[c.j]!==undefined).map(c=>'Theme '+c.themeNo))];
         themeNames.filter(Boolean).forEach(theme=>{
           // Assessment stages are determined from the source sheet and its explicit
@@ -3186,19 +3187,24 @@ function getDashboardData(email) {
           // dashboard diagnostics or score calculations.
           if (s.kind === 'student-app' && appStageRaw &&
               !/^(pre|post|post\s*2)$/i.test(appStageRaw)) return;
+          const selectedThemeNumber = Number((theme.match(/[1-4]/) || [])[0]);
+          // APP student survey stage is determined by the theme with submitted
+          // indicator data: Themes 1-2 are Post 2; Themes 3-4 are Post through
+          // 31 December 2026. This replaces the old dropdown/month inference.
+          const appHasSubmissionDate = date instanceof Date && !isNaN(date.getTime());
+          const appBeforeYearEnd = appHasSubmissionDate &&
+            date.getTime() <= new Date(2026, 11, 31, 23, 59, 59, 999).getTime();
           let assessment = s.name === 'Students Pre Assessment'
             ? 'Pre'
             : s.kind === 'student-app'
-              ? (/^post\s*2$/i.test(appStageRaw) ? 'Post 2' : /^post$/i.test(appStageRaw) ? 'Post' : 'Pre')
+              ? (selectedThemeNumber <= 2 ? 'Post 2' : (selectedThemeNumber >= 3 && appBeforeYearEnd ? 'Post' : ''))
               : 'Post';
-          // APP student survey stage is an explicit user selection and must
-          // never be overwritten by the REC baseline rule or date sequencing.
-          const isExplicitAppPost2 = s.kind==='student-app' && /^post\s*2$/i.test(appStageRaw);
-          if (cohort === 2026 && !isExplicitAppPost2) assessment = 'Pre';
-          if (isExplicitAppPost2) { assessment = 'Post 2'; cohort = 2025; }
-          // Explicit APP Post 2 always belongs to Cycle 2.
-          const cycle = isExplicitAppPost2 ? 'C2' : 'C1';
-          const selectedThemeNumber = Number((theme.match(/[1-4]/) || [])[0]);
+          if (!assessment) return;
+          const isExplicitAppPost2 = s.kind==='student-app' && assessment === 'Post 2';
+          if (s.kind==='student-app') cohort = 2025;
+          else if (cohort === 2026 && !isExplicitAppPost2) assessment = 'Pre';
+          if (isExplicitAppPost2) cohort = 2025;
+          const cycle = s.kind==='student-app' ? (assessment === 'Post 2' ? 'C2' : 'C1') : 'C1';
           const columnsForTheme = s.kind === 'student-kobo'
             ? koboRubricCols.filter(c=>c.themeNo===selectedThemeNumber)
             : appNumericCols.filter(c=>{
@@ -3305,9 +3311,10 @@ function getDashboardData(email) {
     // APP_Student_Surveys has an explicit Assessment dropdown. Preserve an
     // explicitly selected Post 2 stage: date sequencing is a fallback for
     // Kobo Post submissions and must never downgrade a confirmed app stage.
-    if (record[16] === 'APP_Student_Surveys' && /^post\s*2$/i.test(norm(record[5]))) {
-      record[5] = 'Post 2';
-      record[1] = 'C2';
+    if (record[16] === 'APP_Student_Surveys') {
+      // APP theme-based classification is final; do not apply Kobo date sequencing.
+      record[1] = record[5] === 'Post 2' ? 'C2' : 'C1';
+      record[3] = 2025;
       return;
     }
     const month = submissionMonthBySourceRow.get(norm(record[16]) + '|' + norm(record[17]));

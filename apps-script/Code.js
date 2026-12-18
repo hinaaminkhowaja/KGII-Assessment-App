@@ -3191,11 +3191,13 @@ function getDashboardData(email) {
             : s.kind === 'student-app'
               ? (/^post\s*2$/i.test(appStageRaw) ? 'Post 2' : /^post$/i.test(appStageRaw) ? 'Post' : 'Pre')
               : 'Post';
-          // Cohort rules come only from RECs_list_Phase_Wise StartingYear.
-          // For 2026 RECs, all submitted stages are treated as Pre baseline.
-          if (cohort === 2026) assessment = 'Pre';
-          // Student Post 2 submissions belong to Cycle 2; keep their submission year independent of cohort year.
-          const cycle = s.kind==='student-app' && /^post\s*2$/i.test(assessment) ? 'C2' : 'C1';
+          // APP student survey stage is an explicit user selection and must
+          // never be overwritten by the REC baseline rule or date sequencing.
+          const isExplicitAppPost2 = s.kind==='student-app' && /^post\s*2$/i.test(appStageRaw);
+          if (cohort === 2026 && !isExplicitAppPost2) assessment = 'Pre';
+          if (isExplicitAppPost2) { assessment = 'Post 2'; cohort = 2025; }
+          // Explicit APP Post 2 always belongs to Cycle 2.
+          const cycle = isExplicitAppPost2 ? 'C2' : 'C1';
           const selectedThemeNumber = Number((theme.match(/[1-4]/) || [])[0]);
           const columnsForTheme = s.kind === 'student-kobo'
             ? koboRubricCols.filter(c=>c.themeNo===selectedThemeNumber)

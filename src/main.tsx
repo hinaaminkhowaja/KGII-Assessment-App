@@ -7,7 +7,7 @@ type Ref={Region:string;LocalBoard:string;REC:string;StartingYear?:number|string
 const pct=(n:number,d:number)=>d?100*n/d:0;
 const fmt=(x:number)=>Number.isFinite(x)?x.toFixed(1)+'%':'—';
 const norm=(v:any)=>String(v??'').trim();
-const geoNorm=(v:any)=>norm(v).replace(/[_-]+/g,' ').replace(/\s+\d+$/,'').replace(/\s+/g,' ').trim().toLocaleLowerCase();
+const geoNorm=(v:any)=>norm(v).replace(/\s*\|\s*/g,'|').replace(/[_-]+/g,' ').replace(/\s+\d+$/,'').replace(/\s+/g,' ').trim().toLocaleLowerCase();
  // Count one student source assessment submission once within its REC.
  // ChildName is descriptive only and never merges separate submissions.
  function studentSubmissionIdentity(r:Rec){

@@ -1382,13 +1382,13 @@ function StudentSurvey({ refs, user, records = [], onRefresh }: { refs: Ref[]; u
   const [v, setV] = useSurveyState('kgii_student_survey_draft', initial);
   const selectedRec = refs.find(r => geoNorm(r.Region)===geoNorm(v.region) && geoNorm(r.LocalBoard)===geoNorm(v.board) && geoNorm(r.REC)===geoNorm(v.rec));
   const recYear = Number(selectedRec?.StartingYear) || 0;
-  // 2025 RECs can still have themes awaiting their first Post assessment.
-  // Resolve the stage separately for the selected theme using saved submissions.
+  // 2025 student rounds are classified independently for each REC + theme.
+  // A later calendar month becomes Post 2 only for a theme that already has Post data.
   const cycle = recYear===2025 || recYear===2026 ? 'Cycle 2' : (v.cycle || 'Cycle 1');
   const [themeAssessment, setThemeAssessment] = useState(recYear===2026 ? 'Pre' : 'Post');
   const [classificationLoading, setClassificationLoading] = useState(false);
   const suggestedAssessment = recYear===2026 ? 'Pre' : recYear===2025 ? themeAssessment : (cycle==='Cycle 2'?'Post 2':'Pre');
-   const assignedAssessment = recYear === 2026 ? 'Pre' : recYear === 2025 ? themeAssessment : (v.assessment || suggestedAssessment);
+  const assignedAssessment = recYear === 2026 ? 'Pre' : recYear === 2025 ? themeAssessment : (v.assessment || suggestedAssessment);
   const phase = assignedAssessment;
   const [entryStarted, setEntryStarted] = useState(false);
   useEffect(() => { setEntryStarted(Boolean(v.rec)); }, [v.rec]);
@@ -1399,13 +1399,14 @@ function StudentSurvey({ refs, user, records = [], onRefresh }: { refs: Ref[]; u
       return;
     }
     if (recYear===2026) { setThemeAssessment('Pre'); return; }
+    if (!v.theme) { setThemeAssessment('Post'); return; }
     setClassificationLoading(true);
-    apiGet('surveyclassification', { participantType:'Student', region:v.region, localBoard:v.board, rec:v.rec, ...(v.theme ? {themeID:v.theme} : {}), cycleID:'Cycle 2' })
+    apiGet('surveyclassification', { participantType:'Student', region:v.region, localBoard:v.board, rec:v.rec, themeID:v.theme, cycleID:'Cycle 2' })
       .then((result:any) => { if(active && result?.assessment) setThemeAssessment(String(result.assessment)); })
       .catch((error:any) => { if(active) setMsg('Could not determine this theme assessment stage: '+(error.message||'Please retry.')); })
       .finally(() => { if(active) setClassificationLoading(false); });
     return () => { active = false; };
-  }, [v.region,v.board,v.rec,recYear]);
+  }, [v.region,v.board,v.rec,v.theme,recYear]);
   const [msg, setMsg] = useState('');
   const [saving, setSaving] = useState(false);
   

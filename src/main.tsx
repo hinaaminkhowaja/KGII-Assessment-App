@@ -347,15 +347,7 @@ function App(){
   // Post 2 / Cycle 2. Some imported records still carry the legacy "Post"
   // label (or a stale stage value), so normalize them here before any dashboard
   // filters, tables or KPIs consume the records. All 2026 records remain unchanged.
-  normalized.forEach((r:any)=>{
-    const participant=norm(r.ParticipantType).toLowerCase();
-    const theme=norm(r.ThemeID).toUpperCase();
-    const year=Number(r.CohortYear)||Number(r.Year)||0;
-    if(participant==='student'&&year===2025&&['T1','T2'].includes(theme)){
-      r.Assessment='Post 2';
-      r.CycleID='C2';
-    }
-  });
+  // Stage classification is applied centrally after the REC directory loads.
   setRecords(normalized);
   // IndexedDB safely stores the large, access-scoped dashboard dataset for offline viewing.
   // Never replace a previously good cache with an empty or failed response.
@@ -413,9 +405,10 @@ const recYearGroups = useMemo(() => {
   // Keep baseline Pre records and all 2026/teacher records unchanged.
   const cohortScopedRecords=useMemo(()=>allowedRecords.map((r:any)=>{
     const participant=norm(r.ParticipantType).toLowerCase();
-    const theme=norm(r.ThemeID).toUpperCase();
+    const themeText=[r.ThemeID,r.Theme,r.IndicatorID,r.DimensionID].map(norm).join(' ').toUpperCase();
+    const isTheme12=/(^|\\b)(T1|THEME\\s*1)(\\b|:)/.test(themeText)||/(^|\\b)(T2|THEME\\s*2)(\\b|:)/.test(themeText);
     const year=cohortYearForRecord(r,targetRecs);
-    if(participant==='student'&&year===2025&&['T1','T2'].includes(theme)&&!assessmentIs(r.Assessment,'Pre')){
+    if(participant==='student'&&year===2025&&isTheme12&&!assessmentIs(r.Assessment,'Pre')){
       return {...r,Assessment:'Post 2',CycleID:'C2'};
     }
     return r;
@@ -775,7 +768,13 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
   // Stage-count cards compare Pre, Post and Post 2 side by side.
   // Apply only geographic and cohort-year scope here; never inherit cycle,
   // assessment, participant, theme, dimension or rating filters.
-  const countSourceRows=()=>sourceRows.filter(r=>
+  const countSourceRows=()=>sourceRows.map((r:any)=>{
+    const participant=norm(r.ParticipantType).toLowerCase();
+    const themeText=[r.ThemeID,r.Theme,r.IndicatorID,r.DimensionID].map(norm).join(' ').toUpperCase();
+    const isTheme12=/(^|\\b)(T1|THEME\\s*1)(\\b|:)/.test(themeText)||/(^|\\b)(T2|THEME\\s*2)(\\b|:)/.test(themeText);
+    const year=cohortYearForRecord(r,targetRecs);
+    return participant==='student'&&year===2025&&isTheme12&&!assessmentIs(r.Assessment,'Pre')?{...r,Assessment:'Post 2',CycleID:'C2'}:r;
+  }).filter(r=>
     (!hasActiveFilter(f.region)||geoNorm(r.Region)===geoNorm(f.region)) &&
     (!hasActiveFilter(f.board)||geoNorm(r.LocalBoard)===geoNorm(f.board)) &&
     (!hasActiveFilter(f.rec)||geoNorm(r.REC)===geoNorm(f.rec)) &&

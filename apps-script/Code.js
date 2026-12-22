@@ -3092,11 +3092,10 @@ function getDashboardData(email) {
         masterByRecName.get([geoKey(region),recName].join('|'));
       const storedAssessment=clean(val(r,h,['Assessment','AssessmentStage','Select when this assessment conducted']));
       let cohort=masterRec?masterRec.StartingYear:'';
-      // Cohort is determined exclusively by the REC directory StartingYear.
-      // For APP student surveys, never infer or overwrite cohort from the
-      // Assessment dropdown: 2025 Theme 1/2 data is Post 2; 2026 data is Pre.
-      if(!cohort && (s.kind==='teacher-app'||s.kind==='teacher-c2')){
-        if(/^post\s*2$/i.test(storedAssessment))cohort=2025;
+      // Explicit app stage is a fallback when REC directory matching fails.
+      // Post/Post 2 are 2025 follow-up records; Pre is the 2026 baseline.
+      if(!cohort && (s.kind==='student-app'||s.kind==='teacher-app'||s.kind==='teacher-c2')){
+        if(/^post\s*2$/i.test(storedAssessment)||/^post$/i.test(storedAssessment))cohort=2025;
         else if(/^pre(?:\s*assessment)?$/i.test(storedAssessment))cohort=2026;
       }
       // Year is the actual assessment/submission year. CohortYear separately stores the REC's programme intake year.
@@ -3182,17 +3181,18 @@ function getDashboardData(email) {
             ? clean(val(r,h,['Assessment','AssessmentStage','Select when this assessment conducted']))
             : '';
           const selectedThemeNumber = Number((theme.match(/[1-4]/) || [])[0]);
-          // APP student survey classification is determined by REC StartingYear.
-          // 2025 RECs: Themes 1-2 are Post 2; Themes 3-4 are Post.
-          // 2026 RECs: all themes are Pre.
+          // Honour an explicit Post 2 selection. Otherwise retain the agreed
+          // cohort rules: 2025 Themes 1-2 Post 2, Themes 3-4 Post; 2026 all Pre.
           let assessment = s.name === 'Students Pre Assessment'
             ? 'Pre'
-            : s.kind === 'student-app'
-              ? (Number(cohort) === 2026
-                  ? 'Pre'
-                  : Number(cohort) === 2025
-                    ? (selectedThemeNumber <= 2 ? 'Post 2' : (selectedThemeNumber >= 3 ? 'Post' : ''))
-                    : '')
+            : s.kind==='student-app'
+              ? (/^post\s*2$/i.test(appStageRaw)
+                  ? 'Post 2'
+                  : Number(cohort) === 2026
+                    ? 'Pre'
+                    : Number(cohort) === 2025
+                      ? (selectedThemeNumber <= 2 ? 'Post 2' : (selectedThemeNumber >= 3 ? 'Post' : ''))
+                      : (/^pre(?:\s*assessment)?$/i.test(appStageRaw) ? 'Pre' : /^post$/i.test(appStageRaw) ? 'Post' : ''))
               : 'Post';
           if (!assessment) return;
           const isExplicitAppPost2 = s.kind==='student-app' && Number(cohort) === 2025 && assessment === 'Post 2';

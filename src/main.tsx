@@ -1145,7 +1145,7 @@ function RegionThemePerformanceTable({records,f,targetRecs}:{records:Rec[];f:any
  const activeTargets=(targetRecs||[]).filter((x:any)=>{
   const status=norm(x.Status).toLowerCase();
   return !status||status==='active';
- }).filter((x:any)=>
+ }).filter((x:any)=>[2025,2026].includes(Number(x.StartingYear))&&
   (!hasActiveFilter(f.region)||geoNorm(x.Region)===geoNorm(f.region))&&
   (!hasActiveFilter(f.board)||geoNorm(x.LocalBoard)===geoNorm(f.board))&&
   (!hasActiveFilter(f.rec)||geoNorm(x.REC)===geoNorm(f.rec))&&
@@ -1203,7 +1203,7 @@ function RegionThemePerformanceTable({records,f,targetRecs}:{records:Rec[];f:any
      <td style={score.max?performanceCellStyle(score.p):undefined}>{score.max?fmt(score.p):'—'}</td>
      <td>{applicable?submittedKeys.size+' / '+expectedKeys.size:'—'}</td>
      <td>{applicable?participantCount:'—'}</td>
-     <td><span className={complete?'status-complete':applicable?'status-pending':'status-na'}>{status}</span></td>
+     <td><span style={{display:'inline-block',padding:'4px 9px',borderRadius:12,fontWeight:700,fontSize:12,background:complete?'#dcfce7':applicable?'#fee2e2':'#f1f5f9',color:complete?'#166534':applicable?'#991b1b':'#475569'}}>{status}</span></td>
     </tr>;
    })))}</tbody>
   </table></div>

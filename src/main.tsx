@@ -407,7 +407,19 @@ const recYearGroups = useMemo(() => {
     .map(([year,items]) => ({year,items:items.sort((a,b)=>a.localeCompare(b))}));
 }, [targetRecs, f.region, f.board]);
   const allowedRecords=records;
-  const cohortScopedRecords=useMemo(()=>allowedRecords,[allowedRecords]);
+  // Normalize 2025 student follow-up stages centrally, using the REC master
+  // StartingYear lookup. This runs before every dashboard filter, KPI, table,
+  // chart and regional aggregation so counts and scores use one classification.
+  // Keep baseline Pre records and all 2026/teacher records unchanged.
+  const cohortScopedRecords=useMemo(()=>allowedRecords.map((r:any)=>{
+    const participant=norm(r.ParticipantType).toLowerCase();
+    const theme=norm(r.ThemeID).toUpperCase();
+    const year=cohortYearForRecord(r,targetRecs);
+    if(participant==='student'&&year===2025&&['T1','T2'].includes(theme)&&!assessmentIs(r.Assessment,'Pre')){
+      return {...r,Assessment:'Post 2',CycleID:'C2'};
+    }
+    return r;
+  }),[allowedRecords,targetRecs]);
   const pageRecords=useMemo(()=>page==='teacher'?cohortScopedRecords.filter(r=>norm(r.ParticipantType).toLowerCase()==='teacher'):cohortScopedRecords,[cohortScopedRecords,page]);
   const filtered=useMemo(()=>filterRows(pageRecords,f,targetRecs),[pageRecords,f,targetRecs]);
   const metricRows=useMemo(()=>filterRows(pageRecords,{...f,studentRating:'',teacherRating:''},targetRecs),[pageRecords,f,targetRecs]);

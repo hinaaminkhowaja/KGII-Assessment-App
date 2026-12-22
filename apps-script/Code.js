@@ -3185,9 +3185,9 @@ function getDashboardData(email) {
           let assessment = s.name === 'Students Pre Assessment'
             ? 'Pre'
             : s.kind === 'student-app'
-              ? (Number(year) === 2026
+              ? (Number(cohort) === 2026
                   ? 'Pre'
-                  : Number(year) === 2025
+                  : Number(cohort) === 2025
                     ? (selectedThemeNumber <= 2 ? 'Post 2' : (selectedThemeNumber >= 3 ? 'Post' : ''))
                     : '')
               : 'Post';

@@ -3192,7 +3192,7 @@ function getDashboardData(email) {
                     : '')
               : 'Post';
           if (!assessment) return;
-          const isExplicitAppPost2 = s.kind==='student-app' && Number(year) === 2025 && assessment === 'Post 2';
+          const isExplicitAppPost2 = s.kind==='student-app' && Number(cohort) === 2025 && assessment === 'Post 2';
           const cycle = s.kind==='student-app' && isExplicitAppPost2 ? 'C2' : 'C1';
           const columnsForTheme = s.kind === 'student-kobo'
             ? koboRubricCols.filter(c=>c.themeNo===selectedThemeNumber)

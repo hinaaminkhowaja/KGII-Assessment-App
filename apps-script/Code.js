@@ -3145,9 +3145,11 @@ function getDashboardData(email) {
       // APP_Student_Surveys retains its own explicit ThemeN:UA/A indicator
       // headers; this mapping is separate from the original Kobo sheets.
       const appNumericCols = s.kind === 'student-app'
-        ? h.map((name,j)=>({name,j})).filter(c=>
-            /^Theme\s*[1-4]\s*:\s*(UA|A)\s*\d+$/i.test(c.name)
-          )
+        ? h.map((name,j)=>{
+            const normalized=String(name||'').replace(/[^a-z0-9]/gi,'').toLowerCase();
+            const match=normalized.match(/^theme([1-4])(ua|a)(\d+)$/);
+            return match?{name,j,themeNo:Number(match[1]),dimension:match[2].toUpperCase(),indicatorNo:Number(match[3])}:null;
+          }).filter(Boolean)
         : [];
       const studentRatingScore_ = value => {
         const label=norm(value);
@@ -3166,7 +3168,7 @@ function getDashboardData(email) {
           ? ['Theme 1','Theme 2','Theme 3','Theme 4']
           : s.kind==='student-app'
             ? [...new Set(appNumericCols.filter(c=>r[c.j]!==''&&r[c.j]!==null&&r[c.j]!==undefined)
-                .map(c=>'Theme '+Number((c.name.match(/^Theme\s*([1-4])/i)||[])[1])))]
+                .map(c=>'Theme '+c.themeNo))]
             : [...new Set(koboRubricCols.filter(c=>r[c.j]!==''&&r[c.j]!==null&&r[c.j]!==undefined).map(c=>'Theme '+c.themeNo))];
         themeNames.filter(Boolean).forEach(theme=>{
           // Assessment stages are determined from the source sheet and its explicit
@@ -3197,10 +3199,7 @@ function getDashboardData(email) {
           const cycle = s.kind==='student-app' && isExplicitAppPost2 ? 'C2' : 'C1';
           const columnsForTheme = s.kind === 'student-kobo'
             ? koboRubricCols.filter(c=>c.themeNo===selectedThemeNumber)
-            : appNumericCols.filter(c=>{
-                const mm=c.name.match(/^Theme\s*([1-4])\s*:\s*(UA|A)\s*\d+$/i);
-                return mm&&Number(mm[1])===selectedThemeNumber;
-              });
+            : appNumericCols.filter(c=>c.themeNo===selectedThemeNumber);
           columnsForTheme.forEach((c,columnIndex)=>{
             const raw=r[c.j];
             const isBlank=raw===''||raw===null||raw===undefined;
@@ -3217,9 +3216,7 @@ function getDashboardData(email) {
               const indicatorId=c.indicatorId||('Theme'+themeNo+':I'+indicatorNo);
               records.push([id+'-'+themeNo+'-'+indicatorId,cycle,year,cohort,'Student',assessment,region,board,rec,1,'','T'+themeNo,c.dimension,indicatorId,score,3,s.name,i+2,id,child,'']);
             }else{
-              const mm=c.name.match(/^Theme\s*([1-4])\s*:\s*(UA|A)\s*(\d+)$/i);
-              if(!mm)return;
-              records.push([id+'-'+mm[1]+'-'+mm[2]+'-'+mm[3],cycle,year,cohort,'Student',assessment,region,board,rec,1,'','T'+mm[1],mm[2].toUpperCase(),'Theme'+mm[1]+':'+mm[2].toUpperCase()+mm[3],score,3,s.name,i+2,id,child,'']);
+              records.push([id+'-'+c.themeNo+'-'+c.dimension+'-'+c.indicatorNo,cycle,year,cohort,'Student',assessment,region,board,rec,1,'','T'+c.themeNo,c.dimension,'Theme'+c.themeNo+':'+c.dimension+c.indicatorNo,score,3,s.name,i+2,id,child,'']);
             }
           });
         });

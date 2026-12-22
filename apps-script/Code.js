@@ -3091,11 +3091,15 @@ function getDashboardData(email) {
         masterByRecName.get([geoKey(region),geoKey(board),recName].join('|')) ||
         masterByRecName.get([geoKey(region),recName].join('|'));
       const storedAssessment=clean(val(r,h,['Assessment','AssessmentStage','Select when this assessment conducted']));
+      // Accept the app's Post 2 label even when the exported cell includes an
+      // added word such as “Assessment” or non-standard spacing/punctuation.
+      const storedStageKey=storedAssessment.toLowerCase().replace(/[^a-z0-9]/g,'');
+      const isStoredPost2=storedStageKey==='post2'||storedStageKey==='post2assessment';
       let cohort=masterRec?masterRec.StartingYear:'';
       // An explicitly selected Post 2 is always part of the 2025 follow-up
       // cohort. Do not let a stale or incorrectly assigned REC StartingYear
       // move these records into 2026, where the dashboard excludes Cycle 2.
-      if(s.kind==='student-app' && /^post\s*2$/i.test(storedAssessment)){
+      if(s.kind==='student-app' && isStoredPost2){
         cohort=2025;
       } else if(!cohort && (s.kind==='student-app'||s.kind==='teacher-app'||s.kind==='teacher-c2')){
         // Explicit app stage is a fallback when REC directory matching fails.
@@ -3191,7 +3195,7 @@ function getDashboardData(email) {
           let assessment = s.name === 'Students Pre Assessment'
             ? 'Pre'
             : s.kind==='student-app'
-              ? (/^post\s*2$/i.test(appStageRaw)
+              ? (['post2','post2assessment'].includes(appStageRaw.toLowerCase().replace(/[^a-z0-9]/g,''))
                   ? 'Post 2'
                   : Number(cohort) === 2026
                     ? 'Pre'

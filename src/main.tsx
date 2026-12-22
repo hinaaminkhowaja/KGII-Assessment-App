@@ -1289,9 +1289,10 @@ function latestOutcomeRows(rows:Rec[]){
  return [...studentLatest,...teacherLatest];
 }
 function completeLocationScores(rows:Rec[]){
- const outcome=latestOutcomeRows(rows);
- const students=aggregate(outcome.filter(r=>norm(r.ParticipantType).toLowerCase()==='student'));
- const teachers=aggregate(outcome.filter(r=>norm(r.ParticipantType).toLowerCase()==='teacher'));
+ // Match Region Performance: aggregate all filtered assessment rows for each
+ // participant group, then give students and teachers equal weight.
+ const students=aggregate(rows.filter(r=>norm(r.ParticipantType).toLowerCase()==='student'));
+ const teachers=aggregate(rows.filter(r=>norm(r.ParticipantType).toLowerCase()==='teacher'));
  const available=[students,teachers].filter(x=>x.max>0);
  if(!available.length)return null;
  return {studentScore:students.max>0?students.p:0,teacherScore:teachers.max>0?teachers.p:0,overall:available.reduce((sum,x)=>sum+x.p,0)/available.length};

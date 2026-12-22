@@ -942,7 +942,8 @@ function ThemeWiseRecCoverage({records,refs,targetRecs,f,level='region'}:{record
   const scopedTargets=targetRecs.filter(targetMatches).filter((r:any)=>!hasActiveFilter(f.year)||Number(r.StartingYear)===Number(f.year));
   const themes=['T1','T2','T3','T4'];
   const skillAreas=[{id:'S1',name:'Instructional Skills'},{id:'S2',name:'Questioning Skills'},{id:'S3',name:'Feedback Skills'}];
-  const showPost2=hasPost2Rows(scopedRecords),showSkills=hasTeacherSkillRows(scopedRecords);
+  const showPost2=cycleToken(f.cycle)!=='C1'&&hasPost2Rows(scopedRecords),showSkills=hasTeacherSkillRows(scopedRecords);
+  const studentStages=showPost2?['Pre','Post','Post 2']:['Pre','Post'];
   const groupValue=(r:any)=>level==='region'?r.Region:level==='board'?r.LocalBoard:r.REC;
   const groupLabel=level==='region'?'Region':level==='board'?'Local Board':'REC';
   const title=level==='region'?'Region-wise Theme Assessment':level==='board'?'Local Board-wise Theme Assessment':'REC-wise Theme Assessment';
@@ -984,8 +985,8 @@ function ThemeWiseRecCoverage({records,refs,targetRecs,f,level='region'}:{record
     <h3>Student Theme Assessment</h3>
     <div className="table-wrap"><table><thead>
       <tr><th rowSpan={2}>{groupLabel}</th>{themes.map(theme=><th key={theme} colSpan={3}>{labelTheme(theme)}</th>)}</tr>
-      <tr>{themes.flatMap(theme=>['Pre','Post','Post 2'].map(stage=><th key={theme+'-student-'+stage}>{stage}</th>))}</tr>
-    </thead><tbody>{groups.map(group=><tr key={group}><td><strong>{displayGeo(group)}</strong></td>{themes.flatMap(theme=>['Pre','Post','Post 2'].map(stage=><td key={theme+'-student-'+stage}>{count(group,theme,stage)}</td>))}</tr>)}</tbody></table></div>
+      <tr>{themes.flatMap(theme=>studentStages.map(stage=><th key={theme+'-student-'+stage}>{stage}</th>))}</tr>
+    </thead><tbody>{groups.map(group=><tr key={group}><td><strong>{displayGeo(group)}</strong></td>{themes.flatMap(theme=>studentStages.map(stage=><td key={theme+'-student-'+stage}>{count(group,theme,stage)}</td>))}</tr>)}</tbody></table></div>
     <h3>Teacher Assessment</h3>
     <div className="table-wrap"><table><thead>
       <tr><th rowSpan={2}>{groupLabel}</th>{themes.map(theme=><th key={theme} colSpan={2}>{labelTheme(theme)}</th>)}{showSkills&&skillAreas.map(area=><th key={area.id} colSpan={2}>{area.name}</th>)}</tr>

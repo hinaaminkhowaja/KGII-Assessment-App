@@ -345,13 +345,13 @@ function App(){
   });
   // 2025 student follow-up rule: Theme 1 and Theme 2 submissions belong to
   // Post 2 / Cycle 2. Some imported records still carry the legacy "Post"
-  // label, so normalize them here before any dashboard filters, tables or KPIs
-  // consume the records. Preserve genuine Pre records and all 2026 records.
+  // label (or a stale stage value), so normalize them here before any dashboard
+  // filters, tables or KPIs consume the records. All 2026 records remain unchanged.
   normalized.forEach((r:any)=>{
     const participant=norm(r.ParticipantType).toLowerCase();
     const theme=norm(r.ThemeID).toUpperCase();
     const year=Number(r.CohortYear)||Number(r.Year)||0;
-    if(participant==='student'&&year===2025&&['T1','T2'].includes(theme)&&assessmentIs(r.Assessment,'Post')){
+    if(participant==='student'&&year===2025&&['T1','T2'].includes(theme)){
       r.Assessment='Post 2';
       r.CycleID='C2';
     }

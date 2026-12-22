@@ -343,6 +343,19 @@ function App(){
     };
     return {RecordID:norm(field('RecordID','recordId','ID')),SourceRecordID:norm(field('SourceRecordID','Source Record ID')),SourceSheet:norm(field('SourceSheet','Source Sheet')),SourceRow:field('SourceRow','Source Row'),ChildName:norm(field('ChildName','Child Name','StudentName','Student Name','ParticipantName','Participant Name','Name')),StudentID:norm(field('StudentID','Student ID','ChildID','Child ID','ParticipantID','Participant ID','StudentCode','Student Code')),TeacherName:norm(field('TeacherName','Teacher Name','Name of Teacher','TeacherID','Teacher ID')),CycleID:norm(field('CycleID')),Year:Number(field('Year'))||0,CohortYear:Number(field('CohortYear','Cohort Year'))||0,ParticipantType:norm(field('ParticipantType','Participant Type')),Assessment:norm(field('Assessment','Assessment Stage')),Region:norm(field('Region')),LocalBoard:norm(field('LocalBoard','Local Board')),REC:norm(field('REC')),ParticipantCount:Number(field('ParticipantCount','Participant Count','No. of Participants','Number of Participants','Participants Count','No of Students','Student Count'))||0,Phase:norm(field('Phase')),ThemeID:norm(field('ThemeID','Theme ID')),DimensionID:norm(field('DimensionID','Dimension ID')),IndicatorID:norm(field('IndicatorID','Indicator ID')),Score:Number(field('Score'))||0,MaxScore:Number(field('MaxScore','Max Score'))||0} as Rec;
   });
+  // 2025 student follow-up rule: Theme 1 and Theme 2 submissions belong to
+  // Post 2 / Cycle 2. Some imported records still carry the legacy "Post"
+  // label, so normalize them here before any dashboard filters, tables or KPIs
+  // consume the records. Preserve genuine Pre records and all 2026 records.
+  normalized.forEach((r:any)=>{
+    const participant=norm(r.ParticipantType).toLowerCase();
+    const theme=norm(r.ThemeID).toUpperCase();
+    const year=Number(r.CohortYear)||Number(r.Year)||0;
+    if(participant==='student'&&year===2025&&['T1','T2'].includes(theme)&&assessmentIs(r.Assessment,'Post')){
+      r.Assessment='Post 2';
+      r.CycleID='C2';
+    }
+  });
   setRecords(normalized);
   // IndexedDB safely stores the large, access-scoped dashboard dataset for offline viewing.
   // Never replace a previously good cache with an empty or failed response.

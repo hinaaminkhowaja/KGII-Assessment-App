@@ -711,7 +711,11 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
   // Apply the active dashboard filters to the full source dataset only once.
   // The student, teacher-content, teacher-skills and REC cards all reuse this
   // filtered set; previously each card recalculated the same full-data filter.
-  const filteredCountRows=useMemo(()=>filterRows(sourceRows,f,targetRecs),[sourceRows,f,targetRecs]);
+  // Stage-count cards report Pre, Post and Post 2 side by side. Do not let the
+  // selected cycle hide another stage before those totals are calculated.
+  // Keep all other active filters (region, REC, year, participant, etc.).
+  const countFilters={...f,cycle:''};
+  const filteredCountRows=useMemo(()=>filterRows(sourceRows,countFilters,targetRecs),[sourceRows,f,targetRecs]);
   const rowsForCounts=()=>filteredCountRows;
   const recMasterKey=(v:any)=>norm(v).toLocaleLowerCase().replace(/\s*\|\s*/g,'|').replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim();
   // Build the REC cohort index once. Repeated Array.find calls for every

@@ -1292,8 +1292,9 @@ function completeLocationScores(rows:Rec[]){
  const outcome=latestOutcomeRows(rows);
  const students=aggregate(outcome.filter(r=>norm(r.ParticipantType).toLowerCase()==='student'));
  const teachers=aggregate(outcome.filter(r=>norm(r.ParticipantType).toLowerCase()==='teacher'));
- if(!(students.max>0)||!(teachers.max>0))return null;
- return {studentScore:students.p,teacherScore:teachers.p,overall:(students.p+teachers.p)/2};
+ const available=[students,teachers].filter(x=>x.max>0);
+ if(!available.length)return null;
+ return {studentScore:students.max>0?students.p:0,teacherScore:teachers.max>0?teachers.p:0,overall:available.reduce((sum,x)=>sum+x.p,0)/available.length};
 }
 function HighlightTable({items,title}:{items:{label:string;item?:{name:string;overall:number;studentScore:number;teacherScore:number}}[];title:string}){
  return <section className="card performance-highlights">

@@ -1144,13 +1144,12 @@ function RegionThemePerformanceTable({records,f,targetRecs}:{records:Rec[];f:any
  const stages=['Pre','Post','Post 2'] as const;
  const activeTargets=(targetRecs||[]).filter((x:any)=>{
   const status=norm(x.Status).toLowerCase();
-  return !status||status==='active';
- }).filter((x:any)=>[2025,2026].includes(Number(x.StartingYear))&&
-  (!hasActiveFilter(f.region)||geoNorm(x.Region)===geoNorm(f.region))&&
-  (!hasActiveFilter(f.board)||geoNorm(x.LocalBoard)===geoNorm(f.board))&&
-  (!hasActiveFilter(f.rec)||geoNorm(x.REC)===geoNorm(f.rec))&&
-  (!hasActiveFilter(f.year)||String(Number(x.StartingYear)||'')===String(f.year))
- );
+  return (!status||status==='active')&&[2025,2026].includes(Number(x.StartingYear))&&
+   (!hasActiveFilter(f.region)||geoNorm(x.Region)===geoNorm(f.region))&&
+   (!hasActiveFilter(f.board)||geoNorm(x.LocalBoard)===geoNorm(f.board))&&
+   (!hasActiveFilter(f.rec)||geoNorm(x.REC)===geoNorm(f.rec))&&
+   (!hasActiveFilter(f.year)||String(Number(x.StartingYear)||'')===String(f.year));
+ });
  const recKey=(x:any)=>[x.Region,x.LocalBoard,x.REC].map(geoNorm).join('||');
  const eligibleTargets=(participant:'student'|'teacher',stage:'Pre'|'Post'|'Post 2')=>{
   const cycle=cycleToken(f.cycle);
@@ -1170,32 +1169,29 @@ function RegionThemePerformanceTable({records,f,targetRecs}:{records:Rec[];f:any
   if(hasActiveFilter(f.board)&&geoNorm(r.LocalBoard)!==geoNorm(f.board))return false;
   if(hasActiveFilter(f.rec)&&geoNorm(r.REC)!==geoNorm(f.rec))return false;
   if(hasActiveFilter(f.year)&&String(cohortYearForRecord(r,targetRecs))!==String(f.year))return false;
-  if(!cohortPlanIncludes(r,targetRecs,hasActiveFilter(f.cycle)?f.cycle:''))return false;
-  return true;
+  return cohortPlanIncludes(r,targetRecs,hasActiveFilter(f.cycle)?f.cycle:'');
  });
  const regions=uniqueGeoValues(activeTargets.map((x:any)=>x.Region));
  const renderTable=(participant:'student'|'teacher',title:string)=><section className="card theme-coverage">
   <h2>{title}</h2>
-  <p className="admin-note">Counts are shown separately for each theme and stage. A REC is counted as submitted when it has at least one assessment record for that theme and stage; student/teacher totals count unique participants. Status is based only on Post submissions.</p>
+  <p className="admin-note">Each REC is counted when at least one assessment has been received for that theme and stage. Participant totals count unique students or teachers. The final status checks Post submissions only; a REC with even one participant submission for a theme is counted as received for that theme.</p>
   <div className="table-wrap"><table>
    <thead>
-    <tr><th rowSpan={2}>Region</th>{themes.map(theme=><th key={theme} colSpan={7}>{labelTheme(theme)}</th>)}</tr>
+    <tr><th rowSpan={2}>Region</th>{themes.map(theme=><th key={theme} colSpan={6}>{labelTheme(theme)}</th>)}<th rowSpan={2}>Post Status</th></tr>
     <tr>{themes.flatMap(theme=>[
      <th key={theme+'pre-recs'}>Pre RECs</th>,<th key={theme+'pre-count'}>{participant==='student'?'Pre Students':'Pre Teachers'}</th>,
      <th key={theme+'post-recs'}>Post RECs</th>,<th key={theme+'post-count'}>{participant==='student'?'Post Students':'Post Teachers'}</th>,
-     <th key={theme+'post2-recs'}>Post 2 RECs</th>,<th key={theme+'post2-count'}>{participant==='student'?'Post 2 Students':'Post 2 Teachers'}</th>,
-     <th key={theme+'status'}>Post Status</th>
+     <th key={theme+'post2-recs'}>Post 2 RECs</th>,<th key={theme+'post2-count'}>{participant==='student'?'Post 2 Students':'Post 2 Teachers'}</th>
     ])}</tr>
    </thead>
-   <tbody>{regions.map(region=><tr key={region}>
-    <td><b>{displayGeo(region)}</b></td>
-    {themes.flatMap(theme=>{
+   <tbody>{regions.map(region=>{
+    let anyPostPending=false,hasPostExpectation=false;
+    const cells=themes.flatMap(theme=>{
      const stageData=(stage:'Pre'|'Post'|'Post 2')=>{
       const expected=eligibleTargets(participant,stage).filter((x:any)=>geoNorm(x.Region)===geoNorm(region));
       const expectedKeys=new Set(expected.map(recKey));
       const subset=scoped.filter(r=>
-       geoNorm(r.Region)===geoNorm(region)&&
-       norm(r.ParticipantType).toLowerCase()===participant&&
+       geoNorm(r.Region)===geoNorm(region)&&norm(r.ParticipantType).toLowerCase()===participant&&
        norm(r.ThemeID)===theme&&
        (stage==='Post 2'?assessmentIsPost2(r.Assessment):assessmentIs(r.Assessment,stage))&&
        expectedKeys.has([r.Region,r.LocalBoard,r.REC].map(geoNorm).join('||'))
@@ -1207,18 +1203,17 @@ function RegionThemePerformanceTable({records,f,targetRecs}:{records:Rec[];f:any
       return {expected:expected.length,submitted:submitted.size,count};
      };
      const pre=stageData('Pre'),post=stageData('Post'),post2=stageData('Post 2');
-     const postApplicable=post.expected>0;
-     const complete=postApplicable&&post.submitted>=post.expected;
-     const status=postApplicable?(complete?'Complete':'Pending'):'—';
-     const statusStyle={display:'inline-block',padding:'4px 8px',borderRadius:12,fontWeight:700,fontSize:12,background:complete?'#dcfce7':postApplicable?'#fee2e2':'#f1f5f9',color:complete?'#166534':postApplicable?'#991b1b':'#475569'} as React.CSSProperties;
+     if(post.expected){hasPostExpectation=true;if(post.submitted<post.expected)anyPostPending=true;}
      return <React.Fragment key={theme}>
-      <td>{pre.expected?pre.submitted:'—'}</td><td>{pre.expected?pre.count:'—'}</td>
-      <td>{post.expected?post.submitted:'—'}</td><td>{post.expected?post.count:'—'}</td>
-      <td>{post2.expected?post2.submitted:'—'}</td><td>{post2.expected?post2.count:'—'}</td>
-      <td><span style={statusStyle}>{status}</span></td>
+      <td>{pre.expected?pre.submitted+'/'+pre.expected:'—'}</td><td>{pre.expected?pre.count:'—'}</td>
+      <td>{post.expected?post.submitted+'/'+post.expected:'—'}</td><td>{post.expected?post.count:'—'}</td>
+      <td>{post2.expected?post2.submitted+'/'+post2.expected:'—'}</td><td>{post2.expected?post2.count:'—'}</td>
      </React.Fragment>;
-    })}
-   </tr>)}</tbody>
+    });
+    const status=hasPostExpectation?(anyPostPending?'Pending':'Complete'):'—';
+    const style={display:'inline-block',padding:'4px 8px',borderRadius:12,fontWeight:700,fontSize:12,background:anyPostPending?'#fee2e2':hasPostExpectation?'#dcfce7':'#f1f5f9',color:anyPostPending?'#991b1b':hasPostExpectation?'#166534':'#475569'} as React.CSSProperties;
+    return <tr key={region}><td><b>{displayGeo(region)}</b></td>{cells}<td><span style={style}>{status}</span></td></tr>;
+   })}</tbody>
   </table></div>
   {!regions.length&&<div className="empty">No active RECs match these filters.</div>}
  </section>;

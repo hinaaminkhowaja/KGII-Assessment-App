@@ -3179,17 +3179,20 @@ function getDashboardData(email) {
             ? clean(val(r,h,['Assessment','AssessmentStage','Select when this assessment conducted']))
             : '';
           const selectedThemeNumber = Number((theme.match(/[1-4]/) || [])[0]);
-          // Simple APP student survey rule: any submitted Theme 1 or 2
-          // indicator data is Post 2; any submitted Theme 3 or 4 data is Post.
-          // The app's assessment dropdown, submission month and cohort year do
-          // not override this theme-based classification.
+          // APP student survey classification is determined by REC StartingYear.
+          // 2025 RECs: Themes 1-2 are Post 2; Themes 3-4 are Post.
+          // 2026 RECs: all themes are Pre.
           let assessment = s.name === 'Students Pre Assessment'
             ? 'Pre'
             : s.kind === 'student-app'
-              ? (selectedThemeNumber <= 2 ? 'Post 2' : (selectedThemeNumber >= 3 ? 'Post' : ''))
+              ? (Number(year) === 2026
+                  ? 'Pre'
+                  : Number(year) === 2025
+                    ? (selectedThemeNumber <= 2 ? 'Post 2' : (selectedThemeNumber >= 3 ? 'Post' : ''))
+                    : '')
               : 'Post';
           if (!assessment) return;
-          const isExplicitAppPost2 = s.kind==='student-app' && assessment === 'Post 2';
+          const isExplicitAppPost2 = s.kind==='student-app' && Number(year) === 2025 && assessment === 'Post 2';
           const cycle = s.kind==='student-app' && isExplicitAppPost2 ? 'C2' : 'C1';
           const columnsForTheme = s.kind === 'student-kobo'
             ? koboRubricCols.filter(c=>c.themeNo===selectedThemeNumber)

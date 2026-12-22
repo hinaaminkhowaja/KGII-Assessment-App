@@ -406,7 +406,7 @@ const recYearGroups = useMemo(() => {
   const cohortScopedRecords=useMemo(()=>allowedRecords.map((r:any)=>{
     const participant=norm(r.ParticipantType).toLowerCase();
     const themeText=[r.ThemeID,r.Theme,r.IndicatorID,r.DimensionID].map(norm).join(' ').toUpperCase();
-    const isTheme12=/(^|\b)(T1|THEME\s*1)(\b|:)/.test(themeText)||/(^|\b)(T2|THEME\s*2)(\b|:)/.test(themeText);
+    const isTheme12=/(^|\b)(T1|THEME\s*1)(\b|:)/.test(themeText)||/(^|\b)(T2|THEME\s*2)(\b|:)/.test(themeText)||themeText.includes('AUTHORITY AND LEADERSHIP')||themeText.includes('INTELLECTUAL TRADITIONS');
     const year=cohortYearForRecord(r,targetRecs);
     if(participant==='student'&&year===2025&&isTheme12&&!assessmentIs(r.Assessment,'Pre')){
       return {...r,Assessment:'Post 2',CycleID:'C2'};
@@ -771,7 +771,7 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
   const countSourceRows=()=>sourceRows.map((r:any)=>{
     const participant=norm(r.ParticipantType).toLowerCase();
     const themeText=[r.ThemeID,r.Theme,r.IndicatorID,r.DimensionID].map(norm).join(' ').toUpperCase();
-    const isTheme12=/(^|\b)(T1|THEME\s*1)(\b|:)/.test(themeText)||/(^|\b)(T2|THEME\s*2)(\b|:)/.test(themeText);
+    const isTheme12=/(^|\b)(T1|THEME\s*1)(\b|:)/.test(themeText)||/(^|\b)(T2|THEME\s*2)(\b|:)/.test(themeText)||themeText.includes('AUTHORITY AND LEADERSHIP')||themeText.includes('INTELLECTUAL TRADITIONS');
     const year=cohortYearForRecord(r,targetRecs);
     return participant==='student'&&year===2025&&isTheme12&&!assessmentIs(r.Assessment,'Pre')?{...r,Assessment:'Post 2',CycleID:'C2'}:r;
   }).filter(r=>

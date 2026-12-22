@@ -1131,7 +1131,7 @@ function WayForward({rows,scope,f,nav}:{rows:Rec[];scope:string;f:any;nav?:(p:st
 
 
 
-function Dashboard({rows,metricRows,phase3Rows,allCycleRows,regionRows,highlightRows,nav,f,refs,sourceRows,targetRecs}:{rows:Rec[];metricRows:Rec[];phase3Rows:Rec[];allCycleRows:Rec[];regionRows:Rec[];highlightRows:Rec[];nav:(p:string)=>void;f:any;refs:Ref[];sourceRows:Rec[];targetRecs:any[]}){const students=rows.filter(r=>norm(r.ParticipantType).toLowerCase()==='student'),content=rows.filter(r=>norm(r.ParticipantType).toLowerCase()==='teacher'&&!isTeacherSkillRec(r)),skills=rows.filter(r=>isTeacherSkillRec(r));return <><Kpis rows={rows} metricRows={metricRows} phase3Rows={phase3Rows} allCycleRows={allCycleRows} sourceRows={sourceRows} targetRecs={targetRecs} f={f} refs={refs}/><RegionThemePerformanceTable records={sourceRows} f={f} targetRecs={targetRecs}/><RegionPerformanceTable rows={regionRows}/><div className="grid2"><CompareChartWithPost2 title="Students — Theme Performance Pre / Post / Post 2" data={compareGroup(students,'ThemeID').map(x=>({label:labelTheme(x.key),pre:x.pre,post:x.post,post2:post2Aggregate(students.filter(r=>norm(r.ThemeID)===x.key)).p}))}/><CompareChartWithPost2 title="Students — Dimension Performance Pre / Post / Post 2" data={compareGroup(students,'DimensionID').filter(x=>x.key==='UA'||x.key==='A').map(x=>({label:labelDim(x.key),pre:x.pre,post:x.post,post2:post2Aggregate(students.filter(r=>norm(r.DimensionID)===x.key)).p}))}/></div><div className="grid2"><CompareChart title="Teacher Themes — Theme Pre vs Post" data={compareGroup(content,'ThemeID').map(x=>({label:labelTheme(x.key),pre:x.pre,post:x.post}))}/>{skills.length>0&&<CompareChart title="Teachers Skills — Pre vs Post" data={['S1','S2','S3'].map(id=>{const rs=skills.filter(r=>norm(r.ThemeID)===id);return {label:({S1:'Instructional Skills',S2:'Questioning Skills',S3:'Feedback Skills'} as Record<string,string>)[id],pre:stageAggregate(rs,'Pre').p,post:stageAggregate(rs,'Post').p}})}/>}</div><PerformanceHighlights rows={highlightRows}/><WayForward rows={rows} scope="dashboard" f={f} nav={nav}/></>}
+function Dashboard({rows,metricRows,phase3Rows,allCycleRows,regionRows,highlightRows,nav,f,refs,sourceRows,targetRecs}:{rows:Rec[];metricRows:Rec[];phase3Rows:Rec[];allCycleRows:Rec[];regionRows:Rec[];highlightRows:Rec[];nav:(p:string)=>void;f:any;refs:Ref[];sourceRows:Rec[];targetRecs:any[]}){const students=rows.filter(r=>norm(r.ParticipantType).toLowerCase()==='student'),content=rows.filter(r=>norm(r.ParticipantType).toLowerCase()==='teacher'&&!isTeacherSkillRec(r)),skills=rows.filter(r=>isTeacherSkillRec(r));return <><Kpis rows={rows} metricRows={metricRows} phase3Rows={phase3Rows} allCycleRows={allCycleRows} sourceRows={sourceRows} targetRecs={targetRecs} f={f} refs={refs}/><RegionThemeAssessmentTable records={sourceRows} f={f} targetRecs={targetRecs}/><RegionThemePerformanceTable records={sourceRows} f={f} targetRecs={targetRecs}/><RegionPerformanceTable rows={regionRows}/><div className="grid2"><CompareChartWithPost2 title="Students — Theme Performance Pre / Post / Post 2" data={compareGroup(students,'ThemeID').map(x=>({label:labelTheme(x.key),pre:x.pre,post:x.post,post2:post2Aggregate(students.filter(r=>norm(r.ThemeID)===x.key)).p}))}/><CompareChartWithPost2 title="Students — Dimension Performance Pre / Post / Post 2" data={compareGroup(students,'DimensionID').filter(x=>x.key==='UA'||x.key==='A').map(x=>({label:labelDim(x.key),pre:x.pre,post:x.post,post2:post2Aggregate(students.filter(r=>norm(r.DimensionID)===x.key)).p}))}/></div><div className="grid2"><CompareChart title="Teacher Themes — Theme Pre vs Post" data={compareGroup(content,'ThemeID').map(x=>({label:labelTheme(x.key),pre:x.pre,post:x.post}))}/>{skills.length>0&&<CompareChart title="Teachers Skills — Pre vs Post" data={['S1','S2','S3'].map(id=>{const rs=skills.filter(r=>norm(r.ThemeID)===id);return {label:({S1:'Instructional Skills',S2:'Questioning Skills',S3:'Feedback Skills'} as Record<string,string>)[id],pre:stageAggregate(rs,'Pre').p,post:stageAggregate(rs,'Post').p}})}/>}</div><PerformanceHighlights rows={highlightRows}/><WayForward rows={rows} scope="dashboard" f={f} nav={nav}/></>}
 function performanceCellStyle(value:number):React.CSSProperties{
  const p=Number(value)||0;
  if(p>=80)return {backgroundColor:'#dcfce7',color:'#166534',fontWeight:700};
@@ -1140,6 +1140,64 @@ function performanceCellStyle(value:number):React.CSSProperties{
  return {backgroundColor:'#fee2e2',color:'#991b1b',fontWeight:700};
 }
 function PerformanceLegend(){return <div className="performance-legend" style={{display:'flex',flexWrap:'wrap',gap:'10px',margin:'8px 0 14px',fontSize:'12px'}}><span style={{background:'#dcfce7',color:'#166534',padding:'4px 8px',borderRadius:5}}>Excellent ≥80%</span><span style={{background:'#dbeafe',color:'#1e40af',padding:'4px 8px',borderRadius:5}}>Good 65–79%</span><span style={{background:'#fef3c7',color:'#92400e',padding:'4px 8px',borderRadius:5}}>Satisfactory 50–64%</span><span style={{background:'#fee2e2',color:'#991b1b',padding:'4px 8px',borderRadius:5}}>Need Attention &lt;50%</span></div>}
+function RegionThemeAssessmentTable({records,f,targetRecs}:{records:Rec[];f:any;targetRecs:any[]}){
+ const themes=['T1','T2','T3','T4'];
+ const cycle=cycleToken(f.cycle);
+ const showPost2=cycle!=='C1'&&(!hasActiveFilter(f.year)||Number(f.year)===2025);
+ const activeTargets=(targetRecs||[]).filter((x:any)=>{
+  const status=norm(x.Status).toLowerCase();
+  return (!status||status==='active')&&[2025,2026].includes(Number(x.StartingYear))&&
+   (!hasActiveFilter(f.region)||geoNorm(x.Region)===geoNorm(f.region))&&
+   (!hasActiveFilter(f.board)||geoNorm(x.LocalBoard)===geoNorm(f.board))&&
+   (!hasActiveFilter(f.rec)||geoNorm(x.REC)===geoNorm(f.rec))&&
+   (!hasActiveFilter(f.year)||String(Number(x.StartingYear)||'')===String(f.year));
+ });
+ const recKey=(x:any)=>[x.Region,x.LocalBoard,x.REC].map(geoNorm).join('||');
+ const scoped=records.filter(r=>{
+  const participant=norm(r.ParticipantType).toLowerCase();
+  if(!['student','teacher'].includes(participant)||isTeacherSkillRec(r)||!themes.includes(norm(r.ThemeID)))return false;
+  if(hasActiveFilter(f.region)&&geoNorm(r.Region)!==geoNorm(f.region))return false;
+  if(hasActiveFilter(f.board)&&geoNorm(r.LocalBoard)!==geoNorm(f.board))return false;
+  if(hasActiveFilter(f.rec)&&geoNorm(r.REC)!==geoNorm(f.rec))return false;
+  if(hasActiveFilter(f.year)&&String(cohortYearForRecord(r,targetRecs))!==String(f.year))return false;
+  return cohortPlanIncludes(r,targetRecs,hasActiveFilter(f.cycle)?f.cycle:'');
+ });
+ const regions=uniqueGeoValues([...activeTargets.map((x:any)=>x.Region),...scoped.map(r=>r.Region)]);
+ const eligible=(participant:'student'|'teacher',stage:'Pre'|'Post'|'Post 2')=>activeTargets.filter((x:any)=>{
+  const year=Number(x.StartingYear)||0;
+  if(cycle==='C2')return participant==='student'&&stage==='Post 2'&&year===2025;
+  if(stage==='Post 2')return showPost2&&participant==='student'&&year===2025;
+  if(stage==='Post'&&participant==='student')return year===2025;
+  return year===2025||year===2026;
+ });
+ const renderTable=(participant:'student'|'teacher',title:string)=><section className="card theme-coverage">
+  <h2>{title}</h2><div className="table-wrap"><table>
+   <thead><tr><th rowSpan={2}>Region</th>{themes.map(t=><th key={t} colSpan={showPost2&&participant==='student'?6:4}>{labelTheme(t)}</th>)}</tr>
+   <tr>{themes.flatMap(t=>[
+    <th key={t+'pr'}>Pre RECs</th>,<th key={t+'pc'}>{participant==='student'?'Pre Students':'Pre Teachers'}</th>,
+    <th key={t+'or'}>Post RECs</th>,<th key={t+'oc'}>{participant==='student'?'Post Students':'Post Teachers'}</th>,
+    ...(showPost2&&participant==='student'?[<th key={t+'p2r'}>Post 2 RECs</th>,<th key={t+'p2c'}>Post 2 Students</th>]:[])
+   ])}</tr></thead>
+   <tbody>{regions.map(region=><tr key={region}><td><b>{displayGeo(region)}</b></td>{themes.flatMap(theme=>{
+    const values=(stage:'Pre'|'Post'|'Post 2')=>{
+     const expected=eligible(participant,stage).filter((x:any)=>geoNorm(x.Region)===geoNorm(region));
+     const keys=new Set(expected.map(recKey));
+     const subset=scoped.filter(r=>geoNorm(r.Region)===geoNorm(region)&&norm(r.ParticipantType).toLowerCase()===participant&&norm(r.ThemeID)===theme&&
+      (stage==='Post 2'?assessmentIsPost2(r.Assessment):assessmentIs(r.Assessment,stage))&&
+      keys.has([r.Region,r.LocalBoard,r.REC].map(geoNorm).join('||')));
+     const submitted=new Set(subset.map(r=>[r.Region,r.LocalBoard,r.REC].map(geoNorm).join('||')));
+     const people=participant==='student'?new Set(subset.map(studentSubmissionIdentity)).size:new Set(subset.map(r=>norm(r.TeacherName).toLowerCase()||norm(r.SourceRecordID||r.RecordID).toLowerCase())).size;
+     return {recs:submitted.size,people};
+    };
+    const pre=values('Pre'),post=values('Post'),post2=values('Post 2');
+    return <React.Fragment key={theme}>
+     <td>{pre.recs||'—'}</td><td>{pre.people||'—'}</td><td>{post.recs||'—'}</td><td>{post.people||'—'}</td>
+     {showPost2&&participant==='student'&&<><td>{post2.recs||'—'}</td><td>{post2.people||'—'}</td></>}
+    </React.Fragment>;
+   })}</tr>)}</tbody>
+  </table></div>{!regions.length&&<div className="empty">No matching regional assessment data for these filters.</div>}</section>;
+ return <>{renderTable('student','Student Theme Assessment')}{renderTable('teacher','Teacher Theme Assessment')}</>;
+}
 function RegionThemePerformanceTable({records,f,targetRecs}:{records:Rec[];f:any;targetRecs:any[]}){
  const themes=['T1','T2','T3','T4'];
  const cycle=cycleToken(f.cycle);

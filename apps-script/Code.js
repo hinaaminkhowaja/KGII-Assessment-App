@@ -2994,12 +2994,13 @@ function getDashboardData(email) {
     let map=headerIndexCache.get(h);
     if(!map){
       map=new Map();
-      h.forEach((name,i)=>{const key=norm(name);if(key&&!map.has(key))map.set(key,i);});
+      h.forEach((name,i)=>{const key=headerKey_(name);if(key&&!map.has(key))map.set(key,i);});
       headerIndexCache.set(h,map);
     }
     return map;
   };
-  const idx=(h,names)=>{const map=headerIndex_(h);for(const n of names){const i=map.get(norm(n));if(i!==undefined)return i;}return -1;};
+  const headerKey_=v=>norm(v).replace(/[^a-z0-9]/g,'');
+  const idx=(h,names)=>{const map=headerIndex_(h);for(const n of names){const i=map.get(headerKey_(n));if(i!==undefined)return i;}return -1;};
   const val=(r,h,names)=>{const i=idx(h,names);return i<0?'':r[i];};
   // Teacher Kobo rubric columns are also resolved once per header set.
   const teacherRubricCache=new WeakMap();
@@ -3102,7 +3103,7 @@ function getDashboardData(email) {
       const year=submissionYear;
       const id=clean(val(r,h,['_uuid','_id','SubmissionID','meta/rootUuid']))||s.name+'-'+(i+2);
       const child=clean(val(r,h,['Name of a child:','Name of a child','ChildName']));
-      const teacher=clean(val(r,h,['Name of participant','TeacherName','Your Name','Teacher']));
+      const teacher=clean(val(r,h,['Name of participant','TeacherName','Teacher Name','Name of Teacher','Name of the Teacher','Your Name','Teacher']));
       // Kobo student sheets use long descriptive rubric headers. Their 29
       // indicator columns follow "Specify the phase" in the programme's defined
       // order. Map each source column to its real UA/A indicator ID; do not use

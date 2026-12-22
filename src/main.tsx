@@ -1172,7 +1172,7 @@ function RegionThemePerformanceTable({records,f,targetRecs}:{records:Rec[];f:any
   if(hasActiveFilter(f.year)&&String(cohortYearForRecord(r,targetRecs))!==String(f.year))return false;
   return cohortPlanIncludes(r,targetRecs,hasActiveFilter(f.cycle)?f.cycle:'');
  });
- const regions=uniqueGeoValues(activeTargets.map((x:any)=>x.Region));
+ const regions=uniqueGeoValues([...activeTargets.map((x:any)=>x.Region),...scoped.map((r:any)=>r.Region)]);
  const renderTable=(participant:'student'|'teacher',title:string)=><section className="card theme-coverage">
   <h2>{title}</h2>
   <p className="admin-note">Each REC is counted when at least one assessment has been received for that theme and stage. Participant totals count unique students or teachers. The final status checks Post submissions only; a REC with even one participant submission for a theme is counted as received for that theme.</p>

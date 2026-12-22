@@ -845,7 +845,7 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
   const teacherThemeRecs2026Pre=teacherThemeRecCountForYear(2026,'Pre');
   const teacherThemeRecs2026Post=teacherThemeRecCountForYear(2026,'Post');
   const cards=[
-    ['Overall Score',fmt(overall.p)],
+    ['Overall Score',`${overall.score.toFixed(1)} / ${overall.max.toFixed(1)}`],
     ['Performance',fmt(overall.p)],
     ['Status',statusFor(overall.p)],
     [f.cycle==='C2'?'No. of Students (2025 Post 2)':f.cycle==='C1'?'No. of Students (2025 Pre / Post)':'No. of Students (2025 Pre / Post / Post 2)',f.cycle==='C2'?String(student2025Post2):f.cycle==='C1'?`${student2025Pre} / ${student2025Post}`:`${student2025Pre} / ${student2025Post} / ${student2025Post2}`],

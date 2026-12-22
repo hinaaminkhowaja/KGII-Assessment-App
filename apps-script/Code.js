@@ -3092,10 +3092,15 @@ function getDashboardData(email) {
         masterByRecName.get([geoKey(region),recName].join('|'));
       const storedAssessment=clean(val(r,h,['Assessment','AssessmentStage','Select when this assessment conducted']));
       let cohort=masterRec?masterRec.StartingYear:'';
-      // Explicit app stage is a fallback when REC directory matching fails.
-      // Post/Post 2 are 2025 follow-up records; Pre is the 2026 baseline.
-      if(!cohort && (s.kind==='student-app'||s.kind==='teacher-app'||s.kind==='teacher-c2')){
-        if(/^post\s*2$/i.test(storedAssessment)||/^post$/i.test(storedAssessment))cohort=2025;
+      // An explicitly selected Post 2 is always part of the 2025 follow-up
+      // cohort. Do not let a stale or incorrectly assigned REC StartingYear
+      // move these records into 2026, where the dashboard excludes Cycle 2.
+      if(s.kind==='student-app' && /^post\s*2$/i.test(storedAssessment)){
+        cohort=2025;
+      } else if(!cohort && (s.kind==='student-app'||s.kind==='teacher-app'||s.kind==='teacher-c2')){
+        // Explicit app stage is a fallback when REC directory matching fails.
+        // Post is the 2025 follow-up; Pre is the 2026 baseline.
+        if(/^post$/i.test(storedAssessment))cohort=2025;
         else if(/^pre(?:\s*assessment)?$/i.test(storedAssessment))cohort=2026;
       }
       // Year is the actual assessment/submission year. CohortYear separately stores the REC's programme intake year.

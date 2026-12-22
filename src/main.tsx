@@ -1141,7 +1141,7 @@ function performanceCellStyle(value:number):React.CSSProperties{
 function PerformanceLegend(){return <div className="performance-legend" style={{display:'flex',flexWrap:'wrap',gap:'10px',margin:'8px 0 14px',fontSize:'12px'}}><span style={{background:'#dcfce7',color:'#166534',padding:'4px 8px',borderRadius:5}}>Excellent ≥80%</span><span style={{background:'#dbeafe',color:'#1e40af',padding:'4px 8px',borderRadius:5}}>Good 65–79%</span><span style={{background:'#fef3c7',color:'#92400e',padding:'4px 8px',borderRadius:5}}>Satisfactory 50–64%</span><span style={{background:'#fee2e2',color:'#991b1b',padding:'4px 8px',borderRadius:5}}>Need Attention &lt;50%</span></div>}
 function RegionThemePerformanceTable({records,f,targetRecs}:{records:Rec[];f:any;targetRecs:any[]}){
  const themes=['T1','T2','T3','T4'];
- const stages=['Pre','Post'] as const;
+ const stages=['Pre','Post','Post 2'] as const;
  const activeTargets=(targetRecs||[]).filter((x:any)=>{
   const status=norm(x.Status).toLowerCase();
   return !status||status==='active';
@@ -1151,16 +1151,16 @@ function RegionThemePerformanceTable({records,f,targetRecs}:{records:Rec[];f:any
   (!hasActiveFilter(f.rec)||geoNorm(x.REC)===geoNorm(f.rec))&&
   (!hasActiveFilter(f.year)||String(Number(x.StartingYear)||'')===String(f.year))
  );
- const targetYear=(x:any)=>Number(x.StartingYear)||0;
  const recKey=(x:any)=>[x.Region,x.LocalBoard,x.REC].map(geoNorm).join('||');
- const eligibleTargets=(participant:'student'|'teacher',stage:'Pre'|'Post')=>{
-  if(cycleToken(f.cycle)==='C2')return [];
+ const eligibleTargets=(participant:'student'|'teacher',stage:'Pre'|'Post'|'Post 2')=>{
+  const cycle=cycleToken(f.cycle);
+  if(cycle==='C2')return participant==='student'&&stage==='Post 2'?activeTargets.filter((x:any)=>Number(x.StartingYear)===2025):[];
   return activeTargets.filter((x:any)=>{
-   const year=targetYear(x);
-   if(cycleToken(f.cycle)==='C1'&&![2025,2026].includes(year))return false;
-   if(![2025,2026].includes(year))return false;
-   if(stage==='Post'&&participant==='student'&&year!==2025)return false;
-   return true;
+   const year=Number(x.StartingYear)||0;
+   if(cycle==='C1'&&![2025,2026].includes(year))return false;
+   if(stage==='Post 2')return participant==='student'&&year===2025;
+   if(stage==='Post'&&participant==='student')return year===2025;
+   return year===2025||year===2026;
   });
  };
  const scoped=records.filter(r=>{
@@ -1176,40 +1176,53 @@ function RegionThemePerformanceTable({records,f,targetRecs}:{records:Rec[];f:any
  const regions=uniqueGeoValues(activeTargets.map((x:any)=>x.Region));
  const renderTable=(participant:'student'|'teacher',title:string)=><section className="card theme-coverage">
   <h2>{title}</h2>
-  <PerformanceLegend/>
-  <p className="admin-note">{participant==='student'?'Student':'Teacher'} theme performance and completion by region, theme and assessment stage. REC completion is measured against active, eligible RECs for the selected cohort and cycle. Teacher Skills and student Post 2 are not included in these theme tables.</p>
+  <p className="admin-note">Counts are shown separately for each theme and stage. A REC is counted as submitted when it has at least one assessment record for that theme and stage; student/teacher totals count unique participants. Status is based only on Post submissions.</p>
   <div className="table-wrap"><table>
-   <thead><tr><th>Region</th><th>Theme</th><th>Stage</th><th>Performance %</th><th>RECs (submitted / eligible)</th><th>{participant==='student'?'No. of Students':'No. of Teachers'}</th><th>Status</th></tr></thead>
-   <tbody>{regions.flatMap(region=>themes.flatMap(theme=>stages.map(stage=>{
-    const expected=eligibleTargets(participant,stage).filter((x:any)=>geoNorm(x.Region)===geoNorm(region));
-    const expectedKeys=new Set(expected.map(recKey));
-    const subset=scoped.filter(r=>
-     geoNorm(r.Region)===geoNorm(region)&&
-     norm(r.ParticipantType).toLowerCase()===participant&&
-     norm(r.ThemeID)===theme&&
-     assessmentIs(r.Assessment,stage)&&
-     expectedKeys.has([r.Region,r.LocalBoard,r.REC].map(geoNorm).join('||'))
-    );
-    const submittedKeys=new Set(subset.map(r=>[r.Region,r.LocalBoard,r.REC].map(geoNorm).join('||')));
-    const score=stageAggregate(subset,stage);
-    const participantCount=participant==='student'
-     ?new Set(subset.map(studentSubmissionIdentity)).size
-     :new Set(subset.map(r=>(norm(r.TeacherName).toLowerCase()||norm(r.SourceRecordID||r.RecordID).toLowerCase()))).size;
-    const applicable=expected.length>0;
-    const complete=applicable&&submittedKeys.size>=expectedKeys.size;
-    const status=applicable?(complete?'Complete':'Pending'):'Not applicable';
-    return <tr key={region+'-'+theme+'-'+stage}>
-     <td><b>{displayGeo(region)}</b></td><td>{labelTheme(theme)}</td><td>{stage}</td>
-     <td style={score.max?performanceCellStyle(score.p):undefined}>{score.max?fmt(score.p):'—'}</td>
-     <td>{applicable?submittedKeys.size+' / '+expectedKeys.size:'—'}</td>
-     <td>{applicable?participantCount:'—'}</td>
-     <td><span style={{display:'inline-block',padding:'4px 9px',borderRadius:12,fontWeight:700,fontSize:12,background:complete?'#dcfce7':applicable?'#fee2e2':'#f1f5f9',color:complete?'#166534':applicable?'#991b1b':'#475569'}}>{status}</span></td>
-    </tr>;
-   })))}</tbody>
+   <thead>
+    <tr><th rowSpan={2}>Region</th>{themes.map(theme=><th key={theme} colSpan={7}>{labelTheme(theme)}</th>)}</tr>
+    <tr>{themes.flatMap(theme=>[
+     <th key={theme+'pre-recs'}>Pre RECs</th>,<th key={theme+'pre-count'}>{participant==='student'?'Pre Students':'Pre Teachers'}</th>,
+     <th key={theme+'post-recs'}>Post RECs</th>,<th key={theme+'post-count'}>{participant==='student'?'Post Students':'Post Teachers'}</th>,
+     <th key={theme+'post2-recs'}>Post 2 RECs</th>,<th key={theme+'post2-count'}>{participant==='student'?'Post 2 Students':'Post 2 Teachers'}</th>,
+     <th key={theme+'status'}>Post Status</th>
+    ])}</tr>
+   </thead>
+   <tbody>{regions.map(region=><tr key={region}>
+    <td><b>{displayGeo(region)}</b></td>
+    {themes.flatMap(theme=>{
+     const stageData=(stage:'Pre'|'Post'|'Post 2')=>{
+      const expected=eligibleTargets(participant,stage).filter((x:any)=>geoNorm(x.Region)===geoNorm(region));
+      const expectedKeys=new Set(expected.map(recKey));
+      const subset=scoped.filter(r=>
+       geoNorm(r.Region)===geoNorm(region)&&
+       norm(r.ParticipantType).toLowerCase()===participant&&
+       norm(r.ThemeID)===theme&&
+       (stage==='Post 2'?assessmentIsPost2(r.Assessment):assessmentIs(r.Assessment,stage))&&
+       expectedKeys.has([r.Region,r.LocalBoard,r.REC].map(geoNorm).join('||'))
+      );
+      const submitted=new Set(subset.map(r=>[r.Region,r.LocalBoard,r.REC].map(geoNorm).join('||')));
+      const count=participant==='student'
+       ?new Set(subset.map(studentSubmissionIdentity)).size
+       :new Set(subset.map(r=>norm(r.TeacherName).toLowerCase()||norm(r.SourceRecordID||r.RecordID).toLowerCase())).size;
+      return {expected:expected.length,submitted:submitted.size,count};
+     };
+     const pre=stageData('Pre'),post=stageData('Post'),post2=stageData('Post 2');
+     const postApplicable=post.expected>0;
+     const complete=postApplicable&&post.submitted>=post.expected;
+     const status=postApplicable?(complete?'Complete':'Pending'):'—';
+     const statusStyle={display:'inline-block',padding:'4px 8px',borderRadius:12,fontWeight:700,fontSize:12,background:complete?'#dcfce7':postApplicable?'#fee2e2':'#f1f5f9',color:complete?'#166534':postApplicable?'#991b1b':'#475569'} as React.CSSProperties;
+     return <React.Fragment key={theme}>
+      <td>{pre.expected?pre.submitted:'—'}</td><td>{pre.expected?pre.count:'—'}</td>
+      <td>{post.expected?post.submitted:'—'}</td><td>{post.expected?post.count:'—'}</td>
+      <td>{post2.expected?post2.submitted:'—'}</td><td>{post2.expected?post2.count:'—'}</td>
+      <td><span style={statusStyle}>{status}</span></td>
+     </React.Fragment>;
+    })}
+   </tr>)}</tbody>
   </table></div>
   {!regions.length&&<div className="empty">No active RECs match these filters.</div>}
  </section>;
- return <>{renderTable('student','Region-wise Student Theme Performance & Completion')}{renderTable('teacher','Region-wise Teacher Theme Performance & Completion')}</>;
+ return <>{renderTable('student','Student Theme Assessment')}{renderTable('teacher','Teacher Theme Assessment')}</>;
 }
 function RegionPerformanceTable({rows}:{rows:Rec[]}){const showSkills=hasTeacherSkillRows(rows);const regions=unique(rows,'Region').sort((a,b)=>stageAggregate(rows.filter(r=>norm(r.Region)===b),'Post').p-stageAggregate(rows.filter(r=>norm(r.Region)===a),'Post').p||a.localeCompare(b));return <section className="card"><h2>Region Performance</h2><PerformanceLegend/><div className="table-wrap"><table><thead><tr><th>Region</th><th>Students</th><th>Teachers</th><th>Student Score %</th><th>Teacher Score %</th><th>Overall %</th><th>UA %</th><th>A %</th><th>Teacher Themes Overall %</th>{showSkills&&<th>Teachers Skills Overall %</th>}</tr></thead><tbody>{regions.map(region=>{const scoped=rows.filter(r=>norm(r.Region)===region);const teachers=scoped.filter(r=>r.ParticipantType==='Teacher');const teacherContent=teachers.filter(r=>!isTeacherSkillRec(r));const teacherSkills=teachers.filter(r=>isTeacherSkillRec(r));const studentP=aggregate(scoped.filter(r=>r.ParticipantType==='Student')).p;const teacherP=aggregate(teachers).p;const overallP=aggregate(scoped).p;const uaP=aggregate(scoped.filter(r=>r.DimensionID==='UA')).p;const aP=aggregate(scoped.filter(r=>r.DimensionID==='A')).p;const teacherThemeP=aggregate(teacherContent).p;const teacherSkillP=aggregate(teacherSkills).p;return <tr key={region}><td>{displayGeo(region)}</td><td>{count(scoped,region,'Student','Region')}</td><td>{count(scoped,region,'Teacher','Region')}</td><td style={performanceCellStyle(studentP)}>{fmt(studentP)}</td><td style={performanceCellStyle(teacherP)}>{fmt(teacherP)}</td><td style={performanceCellStyle(overallP)}>{fmt(overallP)}</td><td style={performanceCellStyle(uaP)}>{fmt(uaP)}</td><td style={performanceCellStyle(aP)}>{fmt(aP)}</td><td style={performanceCellStyle(teacherThemeP)}>{fmt(teacherThemeP)}</td>{showSkills&&<td style={performanceCellStyle(teacherSkillP)}>{fmt(teacherSkillP)}</td>}</tr>})}</tbody></table></div>{!regions.length&&<div className="empty">No matching region data</div>}</section>}
 function compareGroup(rows:Rec[],key:'ThemeID'|'DimensionID'){return unique(rows,key).map(k=>({key:k,pre:stageAggregate(rows.filter(r=>norm(r[key])===k),'Pre').p,post:stageAggregate(rows.filter(r=>norm(r[key])===k),'Post').p}));}

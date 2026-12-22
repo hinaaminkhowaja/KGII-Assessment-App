@@ -738,7 +738,15 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
   // Stage does not affect cohort membership. A REC stays in its original
   // StartingYear cohort for Pre, Post, Post 2 and every later follow-up.
   const recCohortForStage=(r:Rec,_year:number,_stage:'Pre'|'Post'|'Post 2')=>((norm(r.ParticipantType).toLowerCase()==='student'&&assessmentIsPost2(r.Assessment))||isTeacherSkillRec(r))?2025:recStartingYearForRow(r)||Number((r as any).CohortYear)||0;
-  const countSourceRows=()=>filteredCountRows;
+  // Stage-count cards compare Pre, Post and Post 2 side by side.
+  // Apply only geographic and cohort-year scope here; never inherit cycle,
+  // assessment, participant, theme, dimension or rating filters.
+  const countSourceRows=()=>sourceRows.filter(r=>
+    (!hasActiveFilter(f.region)||geoNorm(r.Region)===geoNorm(f.region)) &&
+    (!hasActiveFilter(f.board)||geoNorm(r.LocalBoard)===geoNorm(f.board)) &&
+    (!hasActiveFilter(f.rec)||geoNorm(r.REC)===geoNorm(f.rec)) &&
+    (!hasActiveFilter(f.year)||String(cohortYearForRecord(r,targetRecs))===String(f.year))
+  );
   const distinctCount=(items:Rec[],identity:(r:Rec)=>string)=>new Set(items.map(identity).map(v=>norm(v).toLocaleLowerCase()).filter(Boolean)).size;
   const isTeacherSkillRow=(r:Rec)=>isTeacherSkillRec(r);
   // SourceSheet is authoritative for participant category when older or custom

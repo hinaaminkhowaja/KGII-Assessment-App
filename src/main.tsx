@@ -784,7 +784,14 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
   const isTeacherSkillRow=(r:Rec)=>isTeacherSkillRec(r);
   // SourceSheet is authoritative for participant category when older or custom
   // API deployments omit ParticipantType from the normalized payload.
-  const isStudentAssessmentRow=(r:Rec)=>norm(r.ParticipantType).toLowerCase()==='student'||/^(students pre assessment|students post assessment|app_student_surveys)$/i.test(norm(r.SourceSheet));
+  const isStudentAssessmentRow=(r:Rec)=>{
+    const participant=norm(r.ParticipantType).toLowerCase().replace(/[^a-z]/g,'');
+    const source=norm(r.SourceSheet).toLowerCase().replace(/[^a-z0-9]/g,'');
+    // Cycle 2 student submissions are stored in APP_Student_Surveys_Cycle2
+    // in some deployments; recognize the whole student-survey family even
+    // when ParticipantType is absent from the API response.
+    return participant==='student'||participant==='students'||source.startsWith('appstudentsurveys')||/^students(pre|post)assessment$/.test(source);
+  };
   const stageMatches=(r:Rec,stage:'Pre'|'Post'|'Post 2')=>stage==='Pre'?assessmentIs(r.Assessment,'Pre'):stage==='Post'?assessmentIs(r.Assessment,'Post')&&!assessmentIsPost2(r.Assessment)&&!/^post\s*3$/i.test(norm(r.Assessment)):assessmentIsPost2(r.Assessment);
   const studentCountForYear=(year:number,stage:'Pre'|'Post'|'Post 2')=>{
     const cohortRows=countSourceRows().filter(r=>{

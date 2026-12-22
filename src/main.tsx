@@ -666,7 +666,7 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
   ).filter(x=>x.weight>0);
   const overallMax=activeComponents.reduce((sum,x)=>sum+x.weight,0);
   const overallScore=activeComponents.reduce((sum,x)=>sum+x.weight*x.p/100,0);
-  const overallStudentTotals=aggregate(studentRowsAll);const overallTeacherTotals=aggregate(teacherRowsAll);const overallValues=[overallStudentTotals,overallTeacherTotals].filter(x=>x.max>0);const overallPct=overallValues.length?overallValues.reduce((sum,x)=>sum+x.p,0)/overallValues.length:0;const overall={score:overallStudentTotals.score+overallTeacherTotals.score,max:overallStudentTotals.max+overallTeacherTotals.max,p:overallPct};
+  const overallStudentTotals=aggregate(studentRowsAll);const overallTeacherTotals=aggregate(teacherRowsAll);const overallValues=[overallStudentTotals,overallTeacherTotals].filter(x=>x.max>0);const overallPct=overallValues.length?overallValues.reduce((sum,x)=>sum+x.p,0)/overallValues.length:0;const overall={score:overallScore,max:overallMax,p:overallMax?overallScore/overallMax*100:0};
   const studentPct=aggregate(studentRowsAll).p;
   const teacherContentPct=aggregate(teacherRowsAll.filter(r=>!isTeacherSkillRecord(r))).p;
   const teacherSkillsPct=aggregate(teacherRowsAll.filter(r=>isTeacherSkillRecord(r))).p;

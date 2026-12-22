@@ -3179,23 +3179,17 @@ function getDashboardData(email) {
             ? clean(val(r,h,['Assessment','AssessmentStage','Select when this assessment conducted']))
             : '';
           const selectedThemeNumber = Number((theme.match(/[1-4]/) || [])[0]);
-          // APP student survey stage is determined by the theme with submitted
-          // indicator data: Themes 1-2 are Post 2; Themes 3-4 are Post through
-          // 31 December 2026. This replaces the old dropdown/month inference.
-          const appHasSubmissionDate = date instanceof Date && !isNaN(date.getTime());
-          const appBeforeYearEnd = appHasSubmissionDate &&
-            date.getTime() <= new Date(2026, 11, 31, 23, 59, 59, 999).getTime();
+          // Simple APP student survey rule: any submitted Theme 1 or 2
+          // indicator data is Post 2; any submitted Theme 3 or 4 data is Post.
+          // The app's assessment dropdown, submission month and cohort year do
+          // not override this theme-based classification.
           let assessment = s.name === 'Students Pre Assessment'
             ? 'Pre'
             : s.kind === 'student-app'
-              ? (Number(cohort) === 2026
-                  ? 'Pre'
-                  : Number(cohort) === 2025
-                    ? (selectedThemeNumber <= 2 ? 'Post 2' : (selectedThemeNumber >= 3 && appBeforeYearEnd ? 'Post' : ''))
-                    : '')
+              ? (selectedThemeNumber <= 2 ? 'Post 2' : (selectedThemeNumber >= 3 ? 'Post' : ''))
               : 'Post';
           if (!assessment) return;
-          const isExplicitAppPost2 = s.kind==='student-app' && Number(cohort) === 2025 && assessment === 'Post 2';
+          const isExplicitAppPost2 = s.kind==='student-app' && assessment === 'Post 2';
           const cycle = s.kind==='student-app' && isExplicitAppPost2 ? 'C2' : 'C1';
           const columnsForTheme = s.kind === 'student-kobo'
             ? koboRubricCols.filter(c=>c.themeNo===selectedThemeNumber)

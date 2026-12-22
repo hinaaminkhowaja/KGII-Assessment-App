@@ -1141,7 +1141,7 @@ function performanceCellStyle(value:number):React.CSSProperties{
 function PerformanceLegend(){return <div className="performance-legend" style={{display:'flex',flexWrap:'wrap',gap:'10px',margin:'8px 0 14px',fontSize:'12px'}}><span style={{background:'#dcfce7',color:'#166534',padding:'4px 8px',borderRadius:5}}>Excellent ≥80%</span><span style={{background:'#dbeafe',color:'#1e40af',padding:'4px 8px',borderRadius:5}}>Good 65–79%</span><span style={{background:'#fef3c7',color:'#92400e',padding:'4px 8px',borderRadius:5}}>Satisfactory 50–64%</span><span style={{background:'#fee2e2',color:'#991b1b',padding:'4px 8px',borderRadius:5}}>Need Attention &lt;50%</span></div>}
 function RegionThemePerformanceTable({records,f,targetRecs}:{records:Rec[];f:any;targetRecs:any[]}){
  const themes=['T1','T2','T3','T4'];
- const stages=['Pre','Post','Post 2'] as const;
+ const showPost2=cycleToken(f.cycle)!=='C1';
  const activeTargets=(targetRecs||[]).filter((x:any)=>{
   const status=norm(x.Status).toLowerCase();
   return (!status||status==='active')&&[2025,2026].includes(Number(x.StartingYear))&&
@@ -1177,11 +1177,11 @@ function RegionThemePerformanceTable({records,f,targetRecs}:{records:Rec[];f:any
   <p className="admin-note">Each REC is counted when at least one assessment has been received for that theme and stage. Participant totals count unique students or teachers. The final status checks Post submissions only; a REC with even one participant submission for a theme is counted as received for that theme.</p>
   <div className="table-wrap"><table>
    <thead>
-    <tr><th rowSpan={2}>Region</th>{themes.map(theme=><th key={theme} colSpan={6}>{labelTheme(theme)}</th>)}<th rowSpan={2}>Post Status</th></tr>
+    <tr><th rowSpan={2}>Region</th>{themes.map(theme=><th key={theme} colSpan={showPost2?6:4}>{labelTheme(theme)}</th>)}<th rowSpan={2}>Post Status</th></tr>
     <tr>{themes.flatMap(theme=>[
      <th key={theme+'pre-recs'}>Pre RECs</th>,<th key={theme+'pre-count'}>{participant==='student'?'Pre Students':'Pre Teachers'}</th>,
      <th key={theme+'post-recs'}>Post RECs</th>,<th key={theme+'post-count'}>{participant==='student'?'Post Students':'Post Teachers'}</th>,
-     <th key={theme+'post2-recs'}>Post 2 RECs</th>,<th key={theme+'post2-count'}>{participant==='student'?'Post 2 Students':'Post 2 Teachers'}</th>
+     ...(showPost2?[<th key={theme+'post2-recs'}>Post 2 RECs</th>,<th key={theme+'post2-count'}>{participant==='student'?'Post 2 Students':'Post 2 Teachers'}</th>]:[])
     ])}</tr>
    </thead>
    <tbody>{regions.map(region=>{
@@ -1207,7 +1207,7 @@ function RegionThemePerformanceTable({records,f,targetRecs}:{records:Rec[];f:any
      return <React.Fragment key={theme}>
       <td>{pre.expected?pre.submitted+'/'+pre.expected:'—'}</td><td>{pre.expected?pre.count:'—'}</td>
       <td>{post.expected?post.submitted+'/'+post.expected:'—'}</td><td>{post.expected?post.count:'—'}</td>
-      <td>{post2.expected?post2.submitted+'/'+post2.expected:'—'}</td><td>{post2.expected?post2.count:'—'}</td>
+      {showPost2&&<><td>{post2.expected?post2.submitted+'/'+post2.expected:'—'}</td><td>{post2.expected?post2.count:'—'}</td></>}
      </React.Fragment>;
     });
     const status=hasPostExpectation?(anyPostPending?'Pending':'Complete'):'—';

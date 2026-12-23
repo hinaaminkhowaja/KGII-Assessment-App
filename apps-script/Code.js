@@ -3486,6 +3486,92 @@ function diagnoseStudentPost2_7602() {
 }
 
 /**
+ * Diagnostic: trace student Post/Post 2 counts from the live source sheets
+ * through getDashboardData(). Logs aggregate counts only; no child names.
+ * Run diagnoseStudentStagePipeline() from the Apps Script editor.
+ */
+function diagnoseStudentStagePipeline() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const users = ss.getSheetByName(CONFIG.USERS_SHEET);
+  if (!users) throw new Error('APP_Users sheet was not found.');
+  const userValues = users.getDataRange().getValues();
+  const userHeaders = (userValues[0] || []).map(v => String(v || '').trim().toLowerCase());
+  const emailCol = userHeaders.indexOf('email');
+  const roleCol = userHeaders.indexOf('role');
+  const admin = userValues.slice(1).find(row =>
+    String(roleCol < 0 ? '' : row[roleCol] || '').trim().toLowerCase() === 'admin'
+  );
+  const email = admin && emailCol >= 0 ? String(admin[emailCol] || '').trim() : '';
+  if (!email) throw new Error('Could not find an Admin email in APP_Users.');
+
+  const data = getDashboardData(email);
+  if (!data || !data.success || !Array.isArray(data.records)) {
+    throw new Error(data && data.message ? data.message : 'getDashboardData did not return records.');
+  }
+  const headers = data.headers || [];
+  const col = name => headers.findIndex(h =>
+    String(h || '').replace(/[^a-z0-9]/gi, '').toLowerCase() ===
+    String(name).replace(/[^a-z0-9]/gi, '').toLowerCase()
+  );
+  const ix = {
+    participant:col('ParticipantType'), stage:col('Assessment'), cohort:col('CohortYear'),
+    source:col('SourceSheet'), sourceRow:col('SourceRow'), child:col('ChildName'),
+    region:col('Region'), board:col('LocalBoard'), rec:col('REC')
+  };
+  const get = (row, key) => ix[key] < 0 ? '' : String(row[ix[key]] == null ? '' : row[ix[key]]).trim();
+  const groups = {};
+  const stageSets = {};
+  const allStudentRecs = {Post:new Set(), Post2:new Set()};
+  const allStudentSubmissions = {Post:new Set(), Post2:new Set()};
+  data.records.forEach(row => {
+    if (get(row,'participant').toLowerCase() !== 'student') return;
+    const stageRaw = get(row,'stage').toLowerCase().replace(/[^a-z0-9]/g,'');
+    const stage = stageRaw === 'post2' || stageRaw === 'post2assessment' ? 'Post2' :
+      stageRaw === 'post' ? 'Post' : '';
+    if (!stage) return;
+    const cohort = get(row,'cohort') || '(blank)';
+    const source = get(row,'source') || '(blank)';
+    const key = [source,cohort,stage].join(' | ');
+    if (!groups[key]) groups[key] = {expandedIndicatorRows:0, sourceRows:new Set(), children:new Set(), recs:new Set()};
+    const g = groups[key];
+    g.expandedIndicatorRows++;
+    const sourceRow = get(row,'sourceRow');
+    if (sourceRow) g.sourceRows.add(sourceRow);
+    const child = get(row,'child').toLowerCase();
+    if (child) g.children.add([get(row,'region'),get(row,'board'),get(row,'rec'),child].join('|').toLowerCase());
+    const recKey = [get(row,'region'),get(row,'board'),get(row,'rec')].join('|').toLowerCase();
+    if (recKey.replace(/\|/g,'').trim()) g.recs.add(recKey);
+    if (cohort === '2025') {
+      if (stage === 'Post') { allStudentRecs.Post.add(recKey); allStudentSubmissions.Post.add(source+'|'+sourceRow); }
+      else { allStudentRecs.Post2.add(recKey); allStudentSubmissions.Post2.add(source+'|'+sourceRow); }
+    }
+  });
+  const summary = {};
+  Object.keys(groups).sort().forEach(key => {
+    const g = groups[key];
+    summary[key] = {
+      expandedIndicatorRows:g.expandedIndicatorRows,
+      distinctSourceRows:g.sourceRows.size,
+      distinctNamedChildren:g.children.size,
+      distinctRECs:g.recs.size
+    };
+  });
+  const report = {
+    apiRecordCount:data.records.length,
+    sourceDiagnostics:data.sourceDiagnostics || {},
+    studentStageGroups:summary,
+    cohort2025Totals:{
+      postSourceSubmissions:allStudentSubmissions.Post.size,
+      postRECs:allStudentRecs.Post.size,
+      post2SourceSubmissions:allStudentSubmissions.Post2.size,
+      post2RECs:allStudentRecs.Post2.size
+    }
+  };
+  Logger.log(JSON.stringify(report, null, 2));
+  return report;
+}
+
+/**
  * One-time cleanup: remove temporary assessment helper columns from source sheets.
  * Safe to run repeatedly; original assessment data columns are preserved.
  */

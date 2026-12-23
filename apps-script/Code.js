@@ -3056,11 +3056,13 @@ function getDashboardData(email) {
       return (!ar||ar===geoKey(region))&&(!ab||ab===geoKey(board))&&(!ac||ac===geoKey(rec));
     });
   };
+  const isStudentAppSource = kind => kind==='student-app' || kind==='student-app-c2';
   const sources=[
     {name:'Students Pre Assessment',kind:'student-kobo',stage:'pre'},
     {name:'Students Post Assessment',kind:'student-kobo',stage:'auto'},
     {name:'Teachers Assessment',kind:'teacher-kobo'},
     {name:'APP_Student_Surveys',kind:'student-app'},
+    {name:'APP_Student_Surveys_Cycle2',kind:'student-app-c2'},
     {name:'APP_Teacher_Surveys',kind:'teacher-app'},
     {name:'APP_Teacher_Surveys_Cycle2',kind:'teacher-c2'}
   ];
@@ -3099,9 +3101,9 @@ function getDashboardData(email) {
       // An explicitly selected Post 2 is always part of the 2025 follow-up
       // cohort. Do not let a stale or incorrectly assigned REC StartingYear
       // move these records into 2026, where the dashboard excludes Cycle 2.
-      if(s.kind==='student-app' && isStoredPost2){
+      if(isStudentAppSource(s.kind) && isStoredPost2){
         cohort=2025;
-      } else if(!cohort && (s.kind==='student-app'||s.kind==='teacher-app'||s.kind==='teacher-c2')){
+      } else if(!cohort && (isStudentAppSource(s.kind)||s.kind==='teacher-app'||s.kind==='teacher-c2')){
         // Explicit app stage is a fallback when REC directory matching fails.
         // Post is the 2025 follow-up; Pre is the 2026 baseline.
         if(/^post$/i.test(storedAssessment))cohort=2025;
@@ -3152,7 +3154,7 @@ function getDashboardData(email) {
         : [];
       // APP_Student_Surveys retains its own explicit ThemeN:UA/A indicator
       // headers; this mapping is separate from the original Kobo sheets.
-      const appNumericCols = s.kind === 'student-app'
+      const appNumericCols = isStudentAppSource(s.kind)
         ? h.map((name,j)=>{
             const normalized=String(name||'').replace(/[^a-z0-9]/gi,'').toLowerCase();
             const match=normalized.match(/^theme([1-4])(ua|a)(\d+)$/);
@@ -3168,13 +3170,13 @@ function getDashboardData(email) {
         const numeric=Number(value);
         return Number.isFinite(numeric)&&numeric>=0&&numeric<=3?numeric:null;
       };
-      if(s.kind==='student-kobo'||s.kind==='student-app'){
+      if(s.kind==='student-kobo'||isStudentAppSource(s.kind)){
         // Original student pre-assessment is the fixed four-theme baseline.
         // Keep every indicator in its denominator, including unanswered indicators.
         const isStudentPre = s.name === 'Students Pre Assessment';
         const themeNames = isStudentPre
           ? ['Theme 1','Theme 2','Theme 3','Theme 4']
-          : s.kind==='student-app'
+          : isStudentAppSource(s.kind)
             ? [...new Set(appNumericCols.filter(c=>r[c.j]!==''&&r[c.j]!==null&&r[c.j]!==undefined)
                 .map(c=>'Theme '+c.themeNo))]
             : [...new Set(koboRubricCols.filter(c=>r[c.j]!==''&&r[c.j]!==null&&r[c.j]!==undefined).map(c=>'Theme '+c.themeNo))];
@@ -3186,7 +3188,7 @@ function getDashboardData(email) {
           // submissions can be Pre. Never overwrite that value with a
           // date-sequence inference. Kobo post rows continue to be sequenced
           // independently for each REC + theme.
-          const appStageRaw = s.kind === 'student-app'
+          const appStageRaw = isStudentAppSource(s.kind)
             ? clean(val(r,h,['Assessment','AssessmentStage','Select when this assessment conducted']))
             : '';
           const selectedThemeNumber = Number((theme.match(/[1-4]/) || [])[0]);
@@ -3194,7 +3196,7 @@ function getDashboardData(email) {
           // cohort rules: 2025 Themes 1-2 Post 2, Themes 3-4 Post; 2026 all Pre.
           let assessment = s.name === 'Students Pre Assessment'
             ? 'Pre'
-            : s.kind==='student-app'
+            : isStudentAppSource(s.kind)
               ? (['post2','post2assessment'].includes(appStageRaw.toLowerCase().replace(/[^a-z0-9]/g,''))
                   ? 'Post 2'
                   : Number(cohort) === 2026
@@ -3204,8 +3206,8 @@ function getDashboardData(email) {
                       : (/^pre(?:\s*assessment)?$/i.test(appStageRaw) ? 'Pre' : /^post$/i.test(appStageRaw) ? 'Post' : ''))
               : 'Post';
           if (!assessment) return;
-          const isExplicitAppPost2 = s.kind==='student-app' && assessment === 'Post 2';
-          const cycle = s.kind==='student-app' && isExplicitAppPost2 ? 'C2' : 'C1';
+          const isExplicitAppPost2 = isStudentAppSource(s.kind) && assessment === 'Post 2';
+          const cycle = isStudentAppSource(s.kind) && isExplicitAppPost2 ? 'C2' : 'C1';
           const columnsForTheme = s.kind === 'student-kobo'
             ? koboRubricCols.filter(c=>c.themeNo===selectedThemeNumber)
             : appNumericCols.filter(c=>c.themeNo===selectedThemeNumber);

@@ -765,8 +765,7 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
   const countSourceRows=()=>sourceRows.filter(r=>
     (!hasActiveFilter(f.region)||geoNorm(r.Region)===geoNorm(f.region)) &&
     (!hasActiveFilter(f.board)||geoNorm(r.LocalBoard)===geoNorm(f.board)) &&
-    (!hasActiveFilter(f.rec)||geoNorm(r.REC)===geoNorm(f.rec)) &&
-    (!hasActiveFilter(f.year)||String(cohortYearForRecord(r,targetRecs))===String(f.year))
+    (!hasActiveFilter(f.rec)||geoNorm(r.REC)===geoNorm(f.rec))
   );
   const distinctCount=(items:Rec[],identity:(r:Rec)=>string)=>new Set(items.map(identity).map(v=>norm(v).toLocaleLowerCase()).filter(Boolean)).size;
   const isTeacherSkillRow=(r:Rec)=>isTeacherSkillRec(r);

@@ -168,7 +168,7 @@ function cohortYearForRecord(r:Rec,targetRecs:any[]=[]){
  // Post 2 is the 2025 follow-up stage regardless of the REC directory
  // lookup. Apply this before listedYear so a mismatched StartingYear cannot
  // hide timestamp-classified Post 2 records from the 2025/Cycle 2 dashboard.
- if(isStudent&&assessmentIsPost2(r.Assessment))return 2025;
+ if(isStudent&&isStudentPost2Record(r))return 2025;
  // APP student Pre submissions represent the 2026 baseline.
  const sourceSheet=String((r as any).SourceSheet||'').trim().toLowerCase();
  if(isStudent&&sourceSheet.startsWith('app_student_surveys')&&assessmentIs(r.Assessment,'Pre'))return 2026;
@@ -187,7 +187,7 @@ function cohortPlanIncludes(r:Rec,targetRecs:any[]=[],selectedCycle?:string){
  const skill=isTeacherSkillRec(r);
  const isPre=assessmentIs(r.Assessment,'Pre');
  const isPost=assessmentIs(r.Assessment,'Post');
- const isPost2=assessmentIsPost2(r.Assessment);
+ const isPost2=isStudentPost2Record(r);
  const selected=cycleToken(selectedCycle);
  const recordCycle=cycleToken(r.CycleID);
  // "All cycles" means include every supported assessment stage, even when a
@@ -214,7 +214,7 @@ function cohortPlanIncludes(r:Rec,targetRecs:any[]=[],selectedCycle?:string){
  return false;
 }
 function hasActiveFilter(value:any){return value!==undefined&&value!==null&&String(value).trim()!==''&&String(value).trim().toLowerCase()!=='all';}
-function filterRows(rows:Rec[],f:any,targetRecs:any[]=[]){return rows.filter(r=>cohortPlanIncludes(r,targetRecs,hasActiveFilter(f.cycle)?f.cycle:'')&&(!hasActiveFilter(f.cycle)||!cycleToken(r.CycleID)||cycleToken(r.CycleID)===cycleToken(f.cycle)||(cycleToken(f.cycle)==='C2'&&cohortYearForRecord(r,targetRecs)===2025&&((norm(r.ParticipantType).toLowerCase()==='student'&&assessmentIsPost2(r.Assessment))||isTeacherSkillRec(r))))&&(!hasActiveFilter(f.region)||geoNorm(r.Region)===geoNorm(f.region))&&(!hasActiveFilter(f.board)||geoNorm(r.LocalBoard)===geoNorm(f.board))&&(!hasActiveFilter(f.rec)||geoNorm(r.REC)===geoNorm(f.rec))&&(!hasActiveFilter(f.pt)||r.ParticipantType===f.pt)&&(!hasActiveFilter(f.teacher)||norm(r.TeacherName)===f.teacher)&&(!hasActiveFilter(f.assessment)||assessmentKey(r.Assessment)===assessmentKey(f.assessment))&&(!hasActiveFilter(f.focus)||norm(r.ParticipantType).toLowerCase()!=='teacher'||(String(r.ThemeID||'').toUpperCase().startsWith('S')?'Skills':'Teacher Themes')===f.focus)&&(!hasActiveFilter(f.theme)||r.ThemeID===f.theme)&&(!hasActiveFilter(f.dim)||r.DimensionID===f.dim)&&(!hasActiveFilter(f.year)||String(cohortYearForRecord(r,targetRecs))===String(f.year))&&ratingFilterMatch(r,f))}
+function filterRows(rows:Rec[],f:any,targetRecs:any[]=[]){return rows.filter(r=>cohortPlanIncludes(r,targetRecs,hasActiveFilter(f.cycle)?f.cycle:'')&&(!hasActiveFilter(f.cycle)||!cycleToken(r.CycleID)||cycleToken(r.CycleID)===cycleToken(f.cycle)||(cycleToken(f.cycle)==='C2'&&cohortYearForRecord(r,targetRecs)===2025&&((norm(r.ParticipantType).toLowerCase()==='student'&&isStudentPost2Record(r))||isTeacherSkillRec(r))))&&(!hasActiveFilter(f.region)||geoNorm(r.Region)===geoNorm(f.region))&&(!hasActiveFilter(f.board)||geoNorm(r.LocalBoard)===geoNorm(f.board))&&(!hasActiveFilter(f.rec)||geoNorm(r.REC)===geoNorm(f.rec))&&(!hasActiveFilter(f.pt)||r.ParticipantType===f.pt)&&(!hasActiveFilter(f.teacher)||norm(r.TeacherName)===f.teacher)&&(!hasActiveFilter(f.assessment)||assessmentKey(r.Assessment)===assessmentKey(f.assessment))&&(!hasActiveFilter(f.focus)||norm(r.ParticipantType).toLowerCase()!=='teacher'||(String(r.ThemeID||'').toUpperCase().startsWith('S')?'Skills':'Teacher Themes')===f.focus)&&(!hasActiveFilter(f.theme)||r.ThemeID===f.theme)&&(!hasActiveFilter(f.dim)||r.DimensionID===f.dim)&&(!hasActiveFilter(f.year)||String(cohortYearForRecord(r,targetRecs))===String(f.year))&&ratingFilterMatch(r,f))}
 
 const studentIndicators={
  T1:[
@@ -756,7 +756,7 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
   };
   // Stage does not affect cohort membership. A REC stays in its original
   // StartingYear cohort for Pre, Post, Post 2 and every later follow-up.
-  const recCohortForStage=(r:Rec,_year:number,_stage:'Pre'|'Post'|'Post 2')=>((isStudentRecord(r)&&assessmentIsPost2(r.Assessment))||isTeacherSkillRec(r))?2025:recStartingYearForRow(r)||Number((r as any).CohortYear)||0;
+  const recCohortForStage=(r:Rec,_year:number,_stage:'Pre'|'Post'|'Post 2')=>(isStudentPost2Record(r)||isTeacherSkillRec(r))?2025:recStartingYearForRow(r)||Number((r as any).CohortYear)||0;
   // Stage-count cards compare Pre, Post and Post 2 side by side.
   // Apply only geographic and cohort-year scope here; never inherit cycle,
   // assessment, participant, theme, dimension or rating filters.
@@ -779,7 +779,7 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
     // when ParticipantType is absent from the API response.
     return isStudentRecord(r)||source.startsWith('appstudentsurveys')||/^students(pre|post)assessment$/.test(source);
   };
-  const stageMatches=(r:Rec,stage:'Pre'|'Post'|'Post 2')=>stage==='Pre'?assessmentIs(r.Assessment,'Pre'):stage==='Post'?assessmentIs(r.Assessment,'Post')&&!assessmentIsPost2(r.Assessment)&&!/^post\s*3$/i.test(norm(r.Assessment)):assessmentIsPost2(r.Assessment);
+  const stageMatches=(r:Rec,stage:'Pre'|'Post'|'Post 2')=>stage==='Pre'?assessmentIs(r.Assessment,'Pre'):stage==='Post'?assessmentIs(r.Assessment,'Post')&&!isStudentPost2Record(r)&&!/^post\s*3$/i.test(norm(r.Assessment)):isStudentPost2Record(r);
   const studentCountForYear=(year:number,stage:'Pre'|'Post'|'Post 2')=>{
     const cohortRows=countSourceRows().filter(r=>{
       // Stage cards are deliberately independent of the selected cycle.
@@ -1487,6 +1487,7 @@ function assessmentIs(value:string,stage:'Pre'|'Post'){
  return stage==='Pre'?/^pre(?:assessment)?$/.test(a):/^post(?:assessment)?$/.test(a);
 }
 function assessmentIsPost2(value:string){return /^post2(?:assessment)?$/i.test(norm(value).replace(/[^a-z0-9]/g,''));}
+function isStudentPost2Record(r:Rec){const source=norm((r as any).SourceSheet).toLowerCase().replace(/[^a-z0-9]/g,'');return isStudentRecord(r)&&(assessmentIsPost2(r.Assessment)||(cycleToken(r.CycleID)==='C2'&&source.startsWith('appstudentsurveys')));}
 function stageAggregate(rows:Rec[],stage:'Pre'|'Post'){return aggregate(rows.filter(r=>assessmentIs(r.Assessment,stage)))}
 function post2Aggregate(rows:Rec[]){return aggregate(rows.filter(r=>assessmentIsPost2(r.Assessment)))}
 function RubricDetailTable({rows,title}:{rows:Rec[];title:string}){

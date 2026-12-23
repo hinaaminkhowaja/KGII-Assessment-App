@@ -796,7 +796,11 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
   const stageMatches=(r:Rec,stage:'Pre'|'Post'|'Post 2')=>stage==='Pre'?assessmentIs(r.Assessment,'Pre'):stage==='Post'?assessmentIs(r.Assessment,'Post')&&!assessmentIsPost2(r.Assessment)&&!/^post\s*3$/i.test(norm(r.Assessment)):assessmentIsPost2(r.Assessment);
   const studentCountForYear=(year:number,stage:'Pre'|'Post'|'Post 2')=>{
     const cohortRows=countSourceRows().filter(r=>{
-      if(!isStudentAssessmentRow(r)||!cohortPlanIncludes(r,targetRecs)||!stageMatches(r,stage))return false;
+      // Stage cards are deliberately independent of the selected cycle.
+      // countSourceRows() has already applied the stage reclassification and
+      // cohort/geographic scope; do not run the separate cycle-plan gate here,
+      // because it can exclude valid Cycle 2 student follow-up submissions.
+      if(!isStudentAssessmentRow(r)||!stageMatches(r,stage))return false;
       const cohort=recCohortForStage(r,year,stage);
       return cohort===year;
     });
@@ -841,7 +845,9 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
   };
   const recIdentity=(r:Rec)=>[r.Region,r.LocalBoard,r.REC].map(geoNorm).join('||');
   const studentRecCountForYear=(year:number,stage:'Pre'|'Post'|'Post 2')=>{
-    const eligible=countSourceRows().filter(r=>isStudentAssessmentRow(r)&&stageMatches(r,stage)&&cohortPlanIncludes(r,targetRecs)&&recCohortForStage(r,year,stage)===year);
+    // Match the student stage cards: count all source submissions for this
+    // cohort/stage regardless of the selected cycle-plan gate.
+    const eligible=countSourceRows().filter(r=>isStudentAssessmentRow(r)&&stageMatches(r,stage)&&recCohortForStage(r,year,stage)===year);
     return distinctCount(eligible,recIdentity);
   };
   const teacherThemeRecCountForYear=(year:number,stage:'Pre'|'Post')=>{

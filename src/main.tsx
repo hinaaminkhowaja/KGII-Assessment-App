@@ -1497,7 +1497,13 @@ function assessmentIs(value:string,stage:'Pre'|'Post'){
  return stage==='Pre'?/^pre(?:assessment)?$/.test(a):/^post(?:assessment)?$/.test(a);
 }
 function assessmentIsPost2(value:string){return /^post2(?:assessment)?$/i.test(norm(value).replace(/[^a-z0-9]/g,''));}
-function isStudentPost2Record(r:Rec){const source=norm((r as any).SourceSheet).toLowerCase().replace(/[^a-z0-9]/g,'');return isStudentRecord(r)&&(assessmentIsPost2(r.Assessment)||(cycleToken(r.CycleID)==='C2'&&source.startsWith('appstudentsurveys')));}
+function isStudentPost2Record(r:Rec){
+ const source=norm((r as any).SourceSheet).toLowerCase().replace(/[^a-z0-9]/g,'');
+ const theme=norm(r.ThemeID).toUpperCase().replace(/[^A-Z0-9]/g,'');
+ // Student app Themes 3 and 4 belong to 2025 Post, never Post 2.
+ if(source.startsWith('appstudentsurveys')&&(theme==='T3'||theme==='T4'))return false;
+ return isStudentRecord(r)&&(assessmentIsPost2(r.Assessment)||(cycleToken(r.CycleID)==='C2'&&source.startsWith('appstudentsurveys')));
+}
 function stageAggregate(rows:Rec[],stage:'Pre'|'Post'){return aggregate(rows.filter(r=>assessmentIsForRecord(r,stage)))}
 function post2Aggregate(rows:Rec[]){return aggregate(rows.filter(r=>assessmentIsPost2(r.Assessment)))}
 function RubricDetailTable({rows,title}:{rows:Rec[];title:string}){

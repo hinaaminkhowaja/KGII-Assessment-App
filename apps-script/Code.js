@@ -3309,9 +3309,10 @@ function getDashboardData(email) {
     // APP_Student_Surveys has an explicit Assessment dropdown. Preserve an
     // explicitly selected Post 2 stage: date sequencing is a fallback for
     // Kobo Post submissions and must never downgrade a confirmed app stage.
-    if (record[16] === 'APP_Student_Surveys') {
-      // APP survey classification is based on the REC's StartingYear:
-      // 2025 theme-based Post/Post 2 rules and 2026 Pre remain distinct.
+    if (String(record[16] || '').indexOf('APP_Student_Surveys') === 0) {
+      // Both app student survey sheets carry explicit stage/theme selections.
+      // Preserve those classifications; timestamp sequencing is only a
+      // fallback for the original Kobo Post sheet, not either app source.
       record[1] = record[5] === 'Post 2' ? 'C2' : 'C1';
       return;
     }

@@ -3194,16 +3194,21 @@ function getDashboardData(email) {
           const selectedThemeNumber = Number((theme.match(/[1-4]/) || [])[0]);
           // Honour an explicit Post 2 selection. Otherwise retain the agreed
           // cohort rules: 2025 Themes 1-2 Post 2, Themes 3-4 Post; 2026 all Pre.
+          const appStageKey = appStageRaw.toLowerCase().replace(/[^a-z0-9]/g,'');
           let assessment = s.name === 'Students Pre Assessment'
             ? 'Pre'
             : isStudentAppSource(s.kind)
-              ? (['post2','post2assessment'].includes(appStageRaw.toLowerCase().replace(/[^a-z0-9]/g,''))
-                  ? 'Post 2'
-                  : Number(cohort) === 2026
-                    ? 'Pre'
-                    : Number(cohort) === 2025
-                      ? (selectedThemeNumber <= 2 ? 'Post 2' : (selectedThemeNumber >= 3 ? 'Post' : ''))
-                      : (/^pre(?:\s*assessment)?$/i.test(appStageRaw) ? 'Pre' : /^post$/i.test(appStageRaw) ? 'Post' : ''))
+              ? Number(cohort) === 2026
+                ? 'Pre'
+                : Number(cohort) === 2025
+                  // 2025 Theme 1–2 follow-up submissions are Post 2;
+                  // Theme 3–4 submissions are always Post, even if an old
+                  // app row is labelled Pre or Post 2.
+                  ? (selectedThemeNumber >= 3 ? 'Post' : 'Post 2')
+                  : (['post2','post2assessment'].includes(appStageKey)
+                      ? 'Post 2'
+                      : /^pre(?:\s*assessment)?$/i.test(appStageRaw) ? 'Pre'
+                      : /^post$/i.test(appStageRaw) ? 'Post' : '')
               : 'Post';
           if (!assessment) return;
           const isExplicitAppPost2 = isStudentAppSource(s.kind) && assessment === 'Post 2';

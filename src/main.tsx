@@ -400,20 +400,11 @@ const recYearGroups = useMemo(() => {
     .map(([year,items]) => ({year,items:items.sort((a,b)=>a.localeCompare(b))}));
 }, [targetRecs, f.region, f.board]);
   const allowedRecords=records;
-  // Normalize 2025 student follow-up stages centrally, using the REC master
-  // StartingYear lookup. This runs before every dashboard filter, KPI, table,
-  // chart and regional aggregation so counts and scores use one classification.
-  // Keep baseline Pre records and all 2026/teacher records unchanged.
-  const cohortScopedRecords=useMemo(()=>allowedRecords.map((r:any)=>{
-    const participant=norm(r.ParticipantType).toLowerCase();
-    const themeText=[r.ThemeID,r.Theme,r.IndicatorID,r.DimensionID].map(norm).join(' ').toUpperCase();
-    const isTheme12=/(^|\b)(T1|THEME\s*1)(\b|:)/.test(themeText)||/(^|\b)(T2|THEME\s*2)(\b|:)/.test(themeText)||themeText.includes('AUTHORITY AND LEADERSHIP')||themeText.includes('INTELLECTUAL TRADITIONS');
-    const year=cohortYearForRecord(r,targetRecs);
-    if(isStudentRecord(r)&&year===2025&&isTheme12&&!assessmentIs(r.Assessment,'Pre')){
-      return {...r,Assessment:'Post 2',CycleID:'C2'};
-    }
-    return r;
-  }),[allowedRecords,targetRecs]);
+  // The API is authoritative for student assessment stages. In particular,
+  // Kobo Students Post Assessment rows must remain Post for every theme;
+  // app student survey rows have already been classified by selected stage/theme
+  // in the backend. Do not reclassify Theme 1/2 rows a second time here.
+  const cohortScopedRecords=useMemo(()=>allowedRecords,[allowedRecords]);
   const pageRecords=useMemo(()=>page==='teacher'?cohortScopedRecords.filter(r=>norm(r.ParticipantType).toLowerCase()==='teacher'):cohortScopedRecords,[cohortScopedRecords,page]);
   const filtered=useMemo(()=>filterRows(pageRecords,f,targetRecs),[pageRecords,f,targetRecs]);
   const metricRows=useMemo(()=>filterRows(pageRecords,{...f,studentRating:'',teacherRating:''},targetRecs),[pageRecords,f,targetRecs]);
@@ -769,13 +760,9 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
   // Stage-count cards compare Pre, Post and Post 2 side by side.
   // Apply only geographic and cohort-year scope here; never inherit cycle,
   // assessment, participant, theme, dimension or rating filters.
-  const countSourceRows=()=>sourceRows.map((r:any)=>{
-    const participant=norm(r.ParticipantType).toLowerCase();
-    const themeText=[r.ThemeID,r.Theme,r.IndicatorID,r.DimensionID].map(norm).join(' ').toUpperCase();
-    const isTheme12=/(^|\b)(T1|THEME\s*1)(\b|:)/.test(themeText)||/(^|\b)(T2|THEME\s*2)(\b|:)/.test(themeText)||themeText.includes('AUTHORITY AND LEADERSHIP')||themeText.includes('INTELLECTUAL TRADITIONS');
-    const year=cohortYearForRecord(r,targetRecs);
-    return isStudentRecord(r)&&year===2025&&isTheme12&&!assessmentIs(r.Assessment,'Pre')?{...r,Assessment:'Post 2',CycleID:'C2'}:r;
-  }).filter(r=>
+  // Keep the API's normalized assessment stage unchanged for KPI counts.
+  // Backend stage classification already handles app theme/stage rules.
+  const countSourceRows=()=>sourceRows.filter(r=>
     (!hasActiveFilter(f.region)||geoNorm(r.Region)===geoNorm(f.region)) &&
     (!hasActiveFilter(f.board)||geoNorm(r.LocalBoard)===geoNorm(f.board)) &&
     (!hasActiveFilter(f.rec)||geoNorm(r.REC)===geoNorm(f.rec)) &&

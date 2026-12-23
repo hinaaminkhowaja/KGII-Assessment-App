@@ -3558,7 +3558,15 @@ function diagnoseStudentStagePipeline() {
   });
   const report = {
     apiRecordCount:data.records.length,
-    sourceDiagnostics:data.sourceDiagnostics || {},
+    sourceDiagnostics:Object.fromEntries(Object.entries(data.sourceDiagnostics || {}).map(([name, item]) => [name, {
+      sourceSheetFound:item.sourceSheetFound,
+      sourceRows:item.sourceRows,
+      emittedIndicatorRecords:item.emittedIndicatorRecords,
+      assessments:item.assessments,
+      cohortYears:item.cohortYears,
+      stageCohortBreakdown:item.stageCohortBreakdown,
+      themes:item.themes
+    }])),
     studentStageGroups:summary,
     cohort2025Totals:{
       postSourceSubmissions:allStudentSubmissions.Post.size,

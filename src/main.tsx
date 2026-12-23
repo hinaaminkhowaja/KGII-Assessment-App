@@ -409,7 +409,7 @@ const recYearGroups = useMemo(() => {
   const filtered=useMemo(()=>filterRows(pageRecords,f,targetRecs),[pageRecords,f,targetRecs]);
   const metricRows=useMemo(()=>filterRows(pageRecords,{...f,studentRating:'',teacherRating:''},targetRecs),[pageRecords,f,targetRecs]);
   const allStageRows=useMemo(()=>filterRows(pageRecords,{...f,assessment:'',pt:'',theme:'',dim:'',focus:'',teacher:'',studentRating:'',teacherRating:''},targetRecs),[pageRecords,f,targetRecs]);
-  const post2Rows=useMemo(()=>allStageRows.filter(r=>norm(r.ParticipantType).toLowerCase()==='student'&&assessmentIsPost2(r.Assessment)),[allStageRows]);
+  const post2Rows=useMemo(()=>allStageRows.filter(r=>isStudentPost2Record(r)),[allStageRows]);
   const regionPerformanceRows=useMemo(()=>filterRows(cohortScopedRecords,f,targetRecs),[cohortScopedRecords,f,targetRecs]);
   const highlightRows=useMemo(()=>filterRows(cohortScopedRecords,{...f,assessment:'',pt:'',studentRating:'',teacherRating:''},targetRecs),[cohortScopedRecords,f,targetRecs]);
   const crossRows=useMemo(()=>filterRows(cohortScopedRecords,{...f,assessment:'',pt:'',studentRating:'',teacherRating:'',dim:''},targetRecs),[cohortScopedRecords,f,targetRecs]);
@@ -1478,7 +1478,7 @@ function count(rows:Rec[],item:string,pt:string,key:'Region'|'LocalBoard'|'REC'|
   return new Set(scoped.map(identity)).size;
 }
 function RecAnalysis({rows,all,f,metricRows,phase3Rows,allCycleRows,refs,targetRecs,sourceRows}:{rows:Rec[];all:Rec[];f:any;metricRows:Rec[];phase3Rows:Rec[];allCycleRows:Rec[];refs:Ref[];targetRecs:any[];sourceRows:Rec[]}){return <><Kpis rows={rows} metricRows={metricRows} phase3Rows={phase3Rows} allCycleRows={allCycleRows} sourceRows={sourceRows} targetRecs={targetRecs} f={f} refs={refs}/><div className="grid2"><CompareChart title="Theme Performance — Pre vs Post" data={compareGroup(rows,'ThemeID').map(x=>({label:labelTheme(x.key),pre:x.pre,post:x.post}))}/><CompareChart title="Dimension Performance — Pre vs Post" data={compareGroup(rows,'DimensionID').map(x=>({label:labelDim(x.key),pre:x.pre,post:x.post}))}/></div><Chart title="Assessment Performance — Pre vs Post" data={group(rows,'Assessment').map(x=>({label:x.key,value:x.p}))}/><WayForward rows={rows} scope="rec" f={f}/></>}
-function hasPost2Rows(rows:Rec[]){return rows.some(r=>norm(r.ParticipantType).toLowerCase()==='student'&&assessmentIsPost2(r.Assessment));}
+function hasPost2Rows(rows:Rec[]){return rows.some(r=>isStudentPost2Record(r));}
 function hasTeacherSkillRows(rows:Rec[]){return rows.some(r=>r.ParticipantType==='Teacher'&&isTeacherSkillRec(r));}
 function isTeacherSkillRec(r:Rec){return norm(r.ParticipantType).toLowerCase()==='teacher'&&( /APP_Teacher_Surveys_Cycle2/i.test(norm(r.SourceSheet)) || /^S[123]$/i.test(norm(r.ThemeID)) || /^(instructional|questioning|feedback)$/i.test(norm(r.DimensionID)) );}
 function isStudentRecord(r:Rec){const participant=norm(r.ParticipantType).toLowerCase().replace(/[^a-z]/g,'');const source=norm((r as any).SourceSheet).toLowerCase().replace(/[^a-z0-9]/g,'');return participant.includes('student')||source.includes('student');}
@@ -1500,9 +1500,13 @@ function assessmentIsPost2(value:string){return /^post2(?:assessment)?$/i.test(n
 function isStudentPost2Record(r:Rec){
  const source=norm((r as any).SourceSheet).toLowerCase().replace(/[^a-z0-9]/g,'');
  const theme=norm(r.ThemeID).toUpperCase().replace(/[^A-Z0-9]/g,'');
- // Student app Themes 3 and 4 belong to 2025 Post, never Post 2.
- if(source.startsWith('appstudentsurveys')&&(theme==='T3'||theme==='T4'))return false;
- return isStudentRecord(r)&&(assessmentIsPost2(r.Assessment)||(cycleToken(r.CycleID)==='C2'&&source.startsWith('appstudentsurveys')));
+ const appStudent=source.startsWith('appstudentsurveys');
+ if(!isStudentRecord(r))return false;
+ // 2025 app-survey Themes 1–2 are the Post 2 follow-up. Themes 3–4
+ // are Post, even if a legacy row carries a Cycle 2 marker.
+ if(appStudent&&(theme==='T3'||theme==='T4'))return false;
+ if(appStudent&&(theme==='T1'||theme==='T2')&&Number((r as any).CohortYear)===2025)return true;
+ return assessmentIsPost2(r.Assessment)||(cycleToken(r.CycleID)==='C2'&&appStudent);
 }
 function stageAggregate(rows:Rec[],stage:'Pre'|'Post'){return aggregate(rows.filter(r=>assessmentIsForRecord(r,stage)))}
 function post2Aggregate(rows:Rec[]){return aggregate(rows.filter(r=>assessmentIsPost2(r.Assessment)))}

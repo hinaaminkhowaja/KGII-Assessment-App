@@ -22,7 +22,7 @@ function aggregate(rows:Rec[]){let s=0,m=0;for(const r of rows){s+=Number(r.Scor
 // Give students and teachers equal weight in every combined overall percentage.
 // If a filter leaves only one participant group, report that group's score.
 function combinedAverage(rows:Rec[],stage?:'Pre'|'Post'){
- const scoped=stage?rows.filter(r=>assessmentIs(r.Assessment,stage)):rows;
+ const scoped=stage?rows.filter(r=>assessmentIsForRecord(r,stage)):rows;
  const students=aggregate(scoped.filter(r=>norm(r.ParticipantType).toLowerCase()==='student'));
  const teachers=aggregate(scoped.filter(r=>norm(r.ParticipantType).toLowerCase()==='teacher'));
  const available=[students,teachers].filter(x=>x.max>0);
@@ -171,7 +171,7 @@ function cohortYearForRecord(r:Rec,targetRecs:any[]=[]){
  if(isStudent&&isStudentPost2Record(r))return 2025;
  // APP student Pre submissions represent the 2026 baseline.
  const sourceSheet=String((r as any).SourceSheet||'').trim().toLowerCase();
- if(isStudent&&sourceSheet.startsWith('app_student_surveys')&&assessmentIs(r.Assessment,'Pre'))return 2026;
+ if(isStudent&&sourceSheet.startsWith('app_student_surveys')&&assessmentIsForRecord(r,'Pre'))return 2026;
  if(listedYear)return listedYear;
  if((isStudent&&assessmentIsPost2(r.Assessment))||isTeacherSkillRec(r))return 2025;
  return Number((r as any).CohortYear)||0;
@@ -185,8 +185,8 @@ function cycleToken(value:any){
 function cohortPlanIncludes(r:Rec,targetRecs:any[]=[],selectedCycle?:string){
  const participant=norm(r.ParticipantType).toLowerCase();
  const skill=isTeacherSkillRec(r);
- const isPre=assessmentIs(r.Assessment,'Pre');
- const isPost=assessmentIs(r.Assessment,'Post');
+ const isPre=assessmentIsForRecord(r,'Pre');
+ const isPost=assessmentIsForRecord(r,'Post');
  const isPost2=isStudentPost2Record(r);
  const selected=cycleToken(selectedCycle);
  const recordCycle=cycleToken(r.CycleID);
@@ -592,7 +592,7 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
   // Fixed cohort framework: 2025 = student Pre/Post/Post 2 (261) + teacher themes Pre/Post (32) + teacher skills Pre/Post (96); 2026 = student Pre (87) + teacher themes Pre/Post (32).
   const averagePresent=(values:number[])=>values.length?values.reduce((a,b)=>a+b,0)/values.length:0;
   type ScoreStage='Pre'|'Post'|'Post 2';
-  const stageRows=(items:Rec[],stage:ScoreStage)=>items.filter(r=>stage==='Post 2'?assessmentIsPost2(r.Assessment):assessmentIs(r.Assessment,stage)&&(stage!=='Post'||!assessmentIsPost2(r.Assessment)));
+  const stageRows=(items:Rec[],stage:ScoreStage)=>items.filter(r=>stage==='Post 2'?assessmentIsPost2(r.Assessment):assessmentIsForRecord(r,stage)&&(stage!=='Post'||!assessmentIsPost2(r.Assessment)));
   // Average only assessment stages that are actually present after filtering.
   // This prevents a Pre-only or Post-only selection from being diluted by an empty stage.
   const stageAverage=(items:Rec[],stages:ScoreStage[])=>{
@@ -623,11 +623,11 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
   const teacherRowsAll=scoreRows.filter(r=>norm(r.ParticipantType).toLowerCase()==='teacher');
   const isTeacherSkillRecord=(r:Rec)=>isTeacherSkillRec(r);
   const cohortYear=(r:Rec)=>recStartingYear(r)||Number((r as any).CohortYear)||0;
-  const student2025Rows=studentRowsAll.filter(r=>cohortYear(r)===2025&&(assessmentIs(r.Assessment,'Pre')||assessmentIs(r.Assessment,'Post')||assessmentIsPost2(r.Assessment)));
-  const student2026Rows=studentRowsAll.filter(r=>cohortYear(r)===2026&&assessmentIs(r.Assessment,'Pre'));
-  const teacherContent2025Rows=teacherRowsAll.filter(r=>!isTeacherSkillRecord(r)&&cohortYear(r)===2025&&(assessmentIs(r.Assessment,'Pre')||assessmentIs(r.Assessment,'Post')));
-  const teacherContent2026Rows=teacherRowsAll.filter(r=>!isTeacherSkillRecord(r)&&cohortYear(r)===2026&&(assessmentIs(r.Assessment,'Pre')||assessmentIs(r.Assessment,'Post')));
-  const teacherSkills2025Rows=teacherRowsAll.filter(r=>isTeacherSkillRecord(r)&&cohortYear(r)===2025&&(assessmentIs(r.Assessment,'Pre')||assessmentIs(r.Assessment,'Post')));
+  const student2025Rows=studentRowsAll.filter(r=>cohortYear(r)===2025&&(assessmentIsForRecord(r,'Pre')||assessmentIsForRecord(r,'Post')||assessmentIsPost2(r.Assessment)));
+  const student2026Rows=studentRowsAll.filter(r=>cohortYear(r)===2026&&assessmentIsForRecord(r,'Pre'));
+  const teacherContent2025Rows=teacherRowsAll.filter(r=>!isTeacherSkillRecord(r)&&cohortYear(r)===2025&&(assessmentIsForRecord(r,'Pre')||assessmentIsForRecord(r,'Post')));
+  const teacherContent2026Rows=teacherRowsAll.filter(r=>!isTeacherSkillRecord(r)&&cohortYear(r)===2026&&(assessmentIsForRecord(r,'Pre')||assessmentIsForRecord(r,'Post')));
+  const teacherSkills2025Rows=teacherRowsAll.filter(r=>isTeacherSkillRecord(r)&&cohortYear(r)===2025&&(assessmentIsForRecord(r,'Pre')||assessmentIsForRecord(r,'Post')));
   // Denominators come from the approved assessment framework, never from the
   // number of indicators that happen to have submissions in the live data.
   // Student indicators: 29 × 3 points per stage; Teacher Themes: 4 × 4;
@@ -654,12 +654,12 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
   const teacher2025C1Weight=(allowsStage('Pre')?teacherThemeStageWeightActive:0)+(allowsStage('Post')?teacherThemeStageWeightActive:0);
   const teacher2025C2Weight=teacherSkillsStageWeightActive*((allowsStage('Pre')?1:0)+(allowsStage('Post')?1:0));
   const teacher2026C1Weight=teacher2025C1Weight;
-  const student2025C1Rows=student2025Rows.filter(r=>assessmentIs(r.Assessment,'Pre')||assessmentIs(r.Assessment,'Post'));
+  const student2025C1Rows=student2025Rows.filter(r=>assessmentIsForRecord(r,'Pre')||assessmentIsForRecord(r,'Post'));
   const student2025C2Rows=student2025Rows.filter(r=>assessmentIsPost2(r.Assessment));
-  const teacherContent2025C1Rows=teacherContent2025Rows.filter(r=>assessmentIs(r.Assessment,'Pre')||assessmentIs(r.Assessment,'Post'));
-  const teacherSkills2025C2Rows=teacherSkills2025Rows.filter(r=>assessmentIs(r.Assessment,'Pre')||assessmentIs(r.Assessment,'Post'));
-  const student2026C1Rows=student2026Rows.filter(r=>assessmentIs(r.Assessment,'Pre'));
-  const teacherContent2026C1Rows=teacherContent2026Rows.filter(r=>assessmentIs(r.Assessment,'Pre')||assessmentIs(r.Assessment,'Post'));
+  const teacherContent2025C1Rows=teacherContent2025Rows.filter(r=>assessmentIsForRecord(r,'Pre')||assessmentIsForRecord(r,'Post'));
+  const teacherSkills2025C2Rows=teacherSkills2025Rows.filter(r=>assessmentIsForRecord(r,'Pre')||assessmentIsForRecord(r,'Post'));
+  const student2026C1Rows=student2026Rows.filter(r=>assessmentIsForRecord(r,'Pre'));
+  const teacherContent2026C1Rows=teacherContent2026Rows.filter(r=>assessmentIsForRecord(r,'Pre')||assessmentIsForRecord(r,'Post'));
   const weightedComponents=[
     {key:'2025-C1-students',year:2025,cycle:'C1',weight:student2025C1Weight,p:stageAverage(student2025C1Rows,['Pre','Post'])},
     {key:'2025-C1-teacher-themes',year:2025,cycle:'C1',weight:teacher2025C1Weight,p:stageAverage(teacherContent2025C1Rows,['Pre','Post'])},
@@ -680,20 +680,20 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
   const studentPct=aggregate(studentRowsAll).p;
   const teacherContentPct=aggregate(teacherRowsAll.filter(r=>!isTeacherSkillRecord(r))).p;
   const teacherSkillsPct=aggregate(teacherRowsAll.filter(r=>isTeacherSkillRecord(r))).p;
-  const preTotals=aggregate(scoreRows.filter(r=>assessmentIs(r.Assessment,'Pre')));
-  const postTotals=aggregate(scoreRows.filter(r=>assessmentIs(r.Assessment,'Post')));
+  const preTotals=aggregate(scoreRows.filter(r=>assessmentIsForRecord(r,'Pre')));
+  const postTotals=aggregate(scoreRows.filter(r=>assessmentIsForRecord(r,'Post')));
   const studentRows=scoreRows.filter(r=>r.ParticipantType==='Student');
   const teacherRows=scoreRows.filter(r=>r.ParticipantType==='Teacher');
-  const preRows=scoreRows.filter(r=>assessmentIs(r.Assessment,'Pre'));
-  const postRows=scoreRows.filter(r=>assessmentIs(r.Assessment,'Post'));
+  const preRows=scoreRows.filter(r=>assessmentIsForRecord(r,'Pre'));
+  const postRows=scoreRows.filter(r=>assessmentIsForRecord(r,'Post'));
   const studentCountRows=f.studentRating?rows:metricRows;
   const teacherCountRows=f.teacherRating?rows:metricRows;
   const recCountRows=ratingSelected?rows:metricRows;
-  const countPreRows=studentCountRows.filter(r=>assessmentIs(r.Assessment,'Pre'));
-  const countPostRows=studentCountRows.filter(r=>assessmentIs(r.Assessment,'Post'));
+  const countPreRows=studentCountRows.filter(r=>assessmentIsForRecord(r,'Pre'));
+  const countPostRows=studentCountRows.filter(r=>assessmentIsForRecord(r,'Post'));
   const teacherCount=teacherCountRows.filter(r=>norm(r.ParticipantType).toLowerCase()==='teacher');
-  const recPreRows=recCountRows.filter(r=>assessmentIs(r.Assessment,'Pre'));
-  const recPostRows=recCountRows.filter(r=>assessmentIs(r.Assessment,'Post'));
+  const recPreRows=recCountRows.filter(r=>assessmentIsForRecord(r,'Pre'));
+  const recPostRows=recCountRows.filter(r=>assessmentIsForRecord(r,'Post'));
   const teacherPct=aggregate(teacherRows).p;
   const prePct=aggregate(preRows).p;
   const postPct=aggregate(postRows).p;
@@ -703,12 +703,12 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
   const studentPost2Rows=allStageRows.filter(r=>norm(r.ParticipantType).toLowerCase()==='student'&&assessmentIsPost2(r.Assessment));
   const studentPost2Totals=aggregate(studentPost2Rows);
   const teacherSkillRows=allStageRows.filter(r=>isTeacherSkillRec(r));
-  const teacherSkillPreRows=teacherSkillRows.filter(r=>assessmentIs(r.Assessment,'Pre'));
-  const teacherSkillPostRows=teacherSkillRows.filter(r=>assessmentIs(r.Assessment,'Post'));
+  const teacherSkillPreRows=teacherSkillRows.filter(r=>assessmentIsForRecord(r,'Pre'));
+  const teacherSkillPostRows=teacherSkillRows.filter(r=>assessmentIsForRecord(r,'Post'));
   const teacherSkillPreTotals=aggregate(teacherSkillPreRows);
   const teacherSkillPostTotals=aggregate(teacherSkillPostRows);
-  const teacherPreRows=scoreRows.filter(r=>norm(r.ParticipantType).toLowerCase()==='teacher'&&assessmentIs(r.Assessment,'Pre')&&!isTeacherSkillRec(r));
-  const teacherPostRows=scoreRows.filter(r=>norm(r.ParticipantType).toLowerCase()==='teacher'&&assessmentIs(r.Assessment,'Post')&&!isTeacherSkillRec(r));
+  const teacherPreRows=scoreRows.filter(r=>norm(r.ParticipantType).toLowerCase()==='teacher'&&assessmentIsForRecord(r,'Pre')&&!isTeacherSkillRec(r));
+  const teacherPostRows=scoreRows.filter(r=>norm(r.ParticipantType).toLowerCase()==='teacher'&&assessmentIsForRecord(r,'Post')&&!isTeacherSkillRec(r));
   const teacherContentRows=teacherRows.filter(r=>!isTeacherSkillRecord(r));
   const teacherSkillsRows=teacherRows.filter(r=>isTeacherSkillRecord(r));
 
@@ -779,7 +779,7 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
     // when ParticipantType is absent from the API response.
     return isStudentRecord(r)||source.startsWith('appstudentsurveys')||/^students(pre|post)assessment$/.test(source);
   };
-  const stageMatches=(r:Rec,stage:'Pre'|'Post'|'Post 2')=>stage==='Pre'?assessmentIs(r.Assessment,'Pre'):stage==='Post'?assessmentIs(r.Assessment,'Post')&&!isStudentPost2Record(r)&&!/^post\s*3$/i.test(norm(r.Assessment)):isStudentPost2Record(r);
+  const stageMatches=(r:Rec,stage:'Pre'|'Post'|'Post 2')=>stage==='Pre'?assessmentIsForRecord(r,'Pre'):stage==='Post'?assessmentIsForRecord(r,'Post')&&!isStudentPost2Record(r)&&!/^post\s*3$/i.test(norm(r.Assessment)):isStudentPost2Record(r);
   const studentCountForYear=(year:number,stage:'Pre'|'Post'|'Post 2')=>{
     const cohortRows=countSourceRows().filter(r=>{
       // Stage cards are deliberately independent of the selected cycle.
@@ -914,7 +914,7 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
     const countStage = (stage:'Pre'|'Post'|'Post 2',participant:'Student'|'Teacher',kind:'content'|'skills'|'all'='all') => {
       const stageRows=themeRows.filter(r=>{
         const isParticipant=norm(r.ParticipantType).toLowerCase()===participant.toLowerCase();
-        const isStage=stage==='Post 2'?assessmentIsPost2(r.Assessment):assessmentIs(r.Assessment,stage)&&!assessmentIsPost2(r.Assessment);
+        const isStage=stage==='Post 2'?assessmentIsPost2(r.Assessment):assessmentIsForRecord(r,stage)&&!assessmentIsPost2(r.Assessment);
         const isSkills=isTeacherSkillRecord(r);
         return isParticipant&&isStage&&(participant==='Student'||kind==='all'||(kind==='skills'?isSkills:!isSkills));
       });
@@ -945,7 +945,7 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
   const skillCoverage=['S1','S2','S3'].map(skillArea=>{
     const skillRows=coverageRows.filter(r=>norm(r.ThemeID)===skillArea&&isTeacherSkillRecord(r)&&norm(r.ParticipantType).toLowerCase()==='teacher');
     const countSkillStage=(stage:'Pre'|'Post')=>{
-      const stageRows=skillRows.filter(r=>assessmentIs(r.Assessment,stage)&&!assessmentIsPost2(r.Assessment));
+      const stageRows=skillRows.filter(r=>assessmentIsForRecord(r,stage)&&!assessmentIsPost2(r.Assessment));
       const submissions=new Map<string,Set<string>>();
       stageRows.forEach(r=>{
         if(!r.Region||!r.LocalBoard||!r.REC)return;
@@ -1000,7 +1000,7 @@ function ThemeWiseRecCoverage({records,refs,targetRecs,f,level='region'}:{record
     const area=norm(r.ThemeID).toUpperCase();
     if(!group||!r.REC)continue;
     const participant=norm(r.ParticipantType).toLowerCase();
-    const stage=assessmentIs(r.Assessment,'Pre')?'Pre':assessmentIsPost2(r.Assessment)?'Post 2':assessmentIs(r.Assessment,'Post')?'Post':null;
+    const stage=assessmentIsForRecord(r,'Pre')?'Pre':assessmentIsPost2(r.Assessment)?'Post 2':assessmentIsForRecord(r,'Post')?'Post':null;
     if(!stage)continue;
     if(participant==='student'&&themes.includes(area)){
       addCount(groupValue(r),area,stage,r,studentSubmissionIdentity(r));
@@ -1216,7 +1216,7 @@ function RegionThemeAssessmentTable({records,f,targetRecs}:{records:Rec[];f:any;
      const expected=eligible(participant,stage).filter((x:any)=>geoNorm(x.Region)===geoNorm(region));
      const keys=new Set(expected.map(recKey));
      const subset=scoped.filter(r=>geoNorm(r.Region)===geoNorm(region)&&norm(r.ParticipantType).toLowerCase()===participant&&norm(r.ThemeID)===theme&&
-      (stage==='Post 2'?assessmentIsPost2(r.Assessment):assessmentIs(r.Assessment,stage))&&
+      (stage==='Post 2'?assessmentIsPost2(r.Assessment):assessmentIsForRecord(r,stage))&&
       keys.has([r.Region,r.LocalBoard,r.REC].map(geoNorm).join('||')));
      const submitted=new Set(subset.map(r=>[r.Region,r.LocalBoard,r.REC].map(geoNorm).join('||')));
      const people=participant==='student'?new Set(subset.map(studentSubmissionIdentity)).size:new Set(subset.map(r=>norm(r.TeacherName).toLowerCase()||norm(r.SourceRecordID||r.RecordID).toLowerCase())).size;
@@ -1248,7 +1248,7 @@ function RegionThemePerformanceTable({records,f,targetRecs}:{records:Rec[];f:any
  });
  const regions=uniqueGeoValues(scoped.map(r=>r.Region));
  const performance=(subset:Rec[],stage:'Pre'|'Post'|'Post 2')=>{
-  const stageRows=subset.filter(r=>stage==='Post 2'?assessmentIsPost2(r.Assessment):assessmentIs(r.Assessment,stage));
+  const stageRows=subset.filter(r=>stage==='Post 2'?assessmentIsPost2(r.Assessment):assessmentIsForRecord(r,stage));
   const result=aggregate(stageRows);
   return result.max?result.p:null;
  };
@@ -1289,26 +1289,26 @@ function latestOutcomeRows(rows:Rec[]){
  // (themes vs skills) and theme/skill. This prevents a content Post submission
  // from suppressing an available skills Pre result, or vice versa.
  const studentBuckets=new Map<string,Rec[]>();
- rows.filter(r=>norm(r.ParticipantType).toLowerCase()==='student'&&(assessmentIsPost2(r.Assessment)||assessmentIs(r.Assessment,'Post')||assessmentIs(r.Assessment,'Pre'))).forEach(r=>{
+ rows.filter(r=>norm(r.ParticipantType).toLowerCase()==='student'&&(assessmentIsPost2(r.Assessment)||assessmentIsForRecord(r,'Post')||assessmentIsForRecord(r,'Pre'))).forEach(r=>{
   const key=studentSubmissionIdentity(r)+'||'+norm(r.ThemeID);
   const bucket=studentBuckets.get(key)||[];bucket.push(r);studentBuckets.set(key,bucket);
  });
  const studentLatest=[...studentBuckets.values()].flatMap(bucket=>{
   const post2=bucket.filter(r=>assessmentIsPost2(r.Assessment));
   if(post2.length)return post2;
-  const post=bucket.filter(r=>assessmentIs(r.Assessment,'Post'));
-  return post.length?post:bucket.filter(r=>assessmentIs(r.Assessment,'Pre'));
+  const post=bucket.filter(r=>assessmentIsForRecord(r,'Post'));
+  return post.length?post:bucket.filter(r=>assessmentIsForRecord(r,'Pre'));
  });
  const teacherBuckets=new Map<string,Rec[]>();
- rows.filter(r=>norm(r.ParticipantType).toLowerCase()==='teacher'&&(assessmentIs(r.Assessment,'Post')||assessmentIs(r.Assessment,'Pre'))).forEach(r=>{
+ rows.filter(r=>norm(r.ParticipantType).toLowerCase()==='teacher'&&(assessmentIsForRecord(r,'Post')||assessmentIsForRecord(r,'Pre'))).forEach(r=>{
   const teacherId=norm(r.TeacherName).toLowerCase()||norm(r.SourceRecordID||r.RecordID).toLowerCase()||[norm(r.Region),norm(r.LocalBoard),norm(r.REC)].join('||').toLowerCase();
   const stream=isTeacherSkillRec(r)?'skills':'themes';
   const key=[teacherId,stream,norm(r.ThemeID)].join('||');
   const bucket=teacherBuckets.get(key)||[];bucket.push(r);teacherBuckets.set(key,bucket);
  });
  const teacherLatest=[...teacherBuckets.values()].flatMap(bucket=>{
-  const post=bucket.filter(r=>assessmentIs(r.Assessment,'Post'));
-  return post.length?post:bucket.filter(r=>assessmentIs(r.Assessment,'Pre'));
+  const post=bucket.filter(r=>assessmentIsForRecord(r,'Post'));
+  return post.length?post:bucket.filter(r=>assessmentIsForRecord(r,'Pre'));
  });
  return [...studentLatest,...teacherLatest];
 }
@@ -1482,13 +1482,23 @@ function hasPost2Rows(rows:Rec[]){return rows.some(r=>norm(r.ParticipantType).to
 function hasTeacherSkillRows(rows:Rec[]){return rows.some(r=>r.ParticipantType==='Teacher'&&isTeacherSkillRec(r));}
 function isTeacherSkillRec(r:Rec){return norm(r.ParticipantType).toLowerCase()==='teacher'&&( /APP_Teacher_Surveys_Cycle2/i.test(norm(r.SourceSheet)) || /^S[123]$/i.test(norm(r.ThemeID)) || /^(instructional|questioning|feedback)$/i.test(norm(r.DimensionID)) );}
 function isStudentRecord(r:Rec){const participant=norm(r.ParticipantType).toLowerCase().replace(/[^a-z]/g,'');const source=norm((r as any).SourceSheet).toLowerCase().replace(/[^a-z0-9]/g,'');return participant.includes('student')||source.includes('student');}
+function assessmentIsForRecord(r:Rec,stage:'Pre'|'Post'){
+ // In APP_Student_Surveys, Themes 3 and 4 are follow-up assessments and
+ // must be classified as Post even if the form/API labels them Pre.
+ const source=norm((r as any).SourceSheet).toLowerCase().replace(/[^a-z0-9]/g,'');
+ const theme=norm(r.ThemeID).toUpperCase().replace(/[^A-Z0-9]/g,'');
+ if(isStudentRecord(r)&&source.startsWith('appstudentsurveys')&&(theme==='T3'||theme==='T4')&&!isStudentPost2Record(r)){
+  return stage==='Post';
+ }
+ return assessmentIs(r.Assessment,stage);
+}
 function assessmentIs(value:string,stage:'Pre'|'Post'){
  const a=norm(value).toLowerCase().replace(/[^a-z0-9]/g,'').replace(/^skill/,'');
  return stage==='Pre'?/^pre(?:assessment)?$/.test(a):/^post(?:assessment)?$/.test(a);
 }
 function assessmentIsPost2(value:string){return /^post2(?:assessment)?$/i.test(norm(value).replace(/[^a-z0-9]/g,''));}
 function isStudentPost2Record(r:Rec){const source=norm((r as any).SourceSheet).toLowerCase().replace(/[^a-z0-9]/g,'');return isStudentRecord(r)&&(assessmentIsPost2(r.Assessment)||(cycleToken(r.CycleID)==='C2'&&source.startsWith('appstudentsurveys')));}
-function stageAggregate(rows:Rec[],stage:'Pre'|'Post'){return aggregate(rows.filter(r=>assessmentIs(r.Assessment,stage)))}
+function stageAggregate(rows:Rec[],stage:'Pre'|'Post'){return aggregate(rows.filter(r=>assessmentIsForRecord(r,stage)))}
 function post2Aggregate(rows:Rec[]){return aggregate(rows.filter(r=>assessmentIsPost2(r.Assessment)))}
 function RubricDetailTable({rows,title}:{rows:Rec[];title:string}){
  const ids=unique(rows,'IndicatorID');const showPost2=hasPost2Rows(rows);
@@ -1512,7 +1522,7 @@ function GeoPerformanceInsights({rows,mode}:{rows:Rec[];mode:'dimension'|'stage'
  const levels=[{label:'Region',key:'Region' as const},{label:'Local Board',key:'LocalBoard' as const},{label:'REC',key:'REC' as const}];
  const skillCriteria=[{id:'S1',label:'Teacher Skills — Instructional'},{id:'S2',label:'Teacher Skills — Questioning'},{id:'S3',label:'Teacher Skills — Feedback'}];
  const baseCriteria=mode==='dimension'?[{id:'UA',label:'UA — Understanding / Articulation'},{id:'A',label:'A — Application'}]:mode==='stage'?[{id:'Pre',label:'Pre assessment'},{id:'Post',label:'Post assessment'},...(hasPost2Rows(rows)?[{id:'Post 2',label:'Student Post 2'}]:[])]:[{id:'T1',label:'Theme 1'},{id:'T2',label:'Theme 2'},{id:'T3',label:'Theme 3'},{id:'T4',label:'Theme 4'}];const criteria=[...baseCriteria,...(hasTeacherSkillRows(rows)?skillCriteria:[])];
- const subsetFor=(rs:Rec[],criterion:string)=>['S1','S2','S3'].includes(criterion)?rs.filter(r=>r.ParticipantType==='Teacher'&&isTeacherSkillRec(r)&&norm(r.ThemeID)===criterion):mode==='dimension'?rs.filter(r=>r.ParticipantType==='Student'&&norm(r.DimensionID)===criterion):mode==='stage'?criterion==='Post 2'?rs.filter(r=>r.ParticipantType==='Student'&&assessmentIsPost2(r.Assessment)):rs.filter(r=>assessmentIs(r.Assessment,criterion as 'Pre'|'Post')):rs.filter(r=>r.ParticipantType==='Student'&&norm(r.ThemeID)===criterion);
+ const subsetFor=(rs:Rec[],criterion:string)=>['S1','S2','S3'].includes(criterion)?rs.filter(r=>r.ParticipantType==='Teacher'&&isTeacherSkillRec(r)&&norm(r.ThemeID)===criterion):mode==='dimension'?rs.filter(r=>r.ParticipantType==='Student'&&norm(r.DimensionID)===criterion):mode==='stage'?criterion==='Post 2'?rs.filter(r=>r.ParticipantType==='Student'&&assessmentIsPost2(r.Assessment)):rs.filter(r=>assessmentIsForRecord(r,criterion as 'Pre'|'Post')):rs.filter(r=>r.ParticipantType==='Student'&&norm(r.ThemeID)===criterion);
  const rank=(key:'Region'|'LocalBoard'|'REC',criterion:string)=>{const map=new Map<string,Rec[]>();rows.filter(r=>norm(r[key])).forEach(r=>{const id=key==='Region'?norm(r.Region):key==='LocalBoard'?[norm(r.Region),norm(r.LocalBoard)].join('||'):[norm(r.Region),norm(r.LocalBoard),norm(r.REC)].join('||');if(!map.has(id))map.set(id,[]);map.get(id)!.push(r)});return [...map.values()].map(rs=>{const filtered=subsetFor(rs,criterion);return {name:key==='Region'?displayGeo(rs[0].Region):key==='LocalBoard'?displayGeo(rs[0].LocalBoard)+' · '+displayGeo(rs[0].Region):displayGeo(rs[0].REC)+' · '+displayGeo(rs[0].LocalBoard),rows:filtered,p:filtered.length?aggregate(filtered).p:-1}}).filter(x=>x.p>=0).sort((a,b)=>b.p-a.p)};
  const actionFor=(rs:Rec[])=>{if(rs.some(r=>isTeacherSkillRec(r))){const skill=norm(rs[0]?.ThemeID);return skill==='S1'?'Way forward: model lesson facilitation and classroom routines, then provide observation-based coaching.':skill==='S2'?'Way forward: practise open-ended questions, probing prompts and appropriate wait time with peer feedback.':'Way forward: practise specific, encouraging feedback that helps children understand their next step.';}const weakDim=unique(rs,'DimensionID').map(id=>({id,p:aggregate(rs.filter(r=>norm(r.DimensionID)===id)).p})).sort((a,b)=>a.p-b.p)[0];const weakTheme=unique(rs,'ThemeID').map(id=>({id,p:aggregate(rs.filter(r=>norm(r.ThemeID)===id)).p})).sort((a,b)=>a.p-b.p)[0];if(weakTheme)return 'Way forward: plan targeted learning activities for '+labelTheme(weakTheme.id)+'. '+rubricAction(unique(rs.filter(r=>norm(r.ThemeID)===weakTheme.id),'IndicatorID')[0]||'',weakTheme.id,weakDim?.id||'UA');if(weakDim)return 'Way forward: strengthen '+labelDim(weakDim.id)+' through guided practice, concrete examples and a follow-up assessment.';return 'Maintain current practice and monitor progress in the next cycle.'};
  return <section className="card"><h2>{mode==='dimension'?'UA and A — Top and Weak Geography':mode==='stage'?'Pre, Post and Post 2 — Top and Weak Geography':'Theme-wise — Top and Weak Geography'}</h2><p>Rankings reflect the currently selected dashboard filters. Suggested actions target the weakest available theme or dimension.</p>{levels.map(level=><div key={level.key} className="table-wrap" style={{marginTop:16}}><h3>{level.label}</h3><table><thead><tr><th>Measure</th><th>Top performing</th><th>Score</th><th>Needs most support</th><th>Score</th><th>Way forward</th></tr></thead><tbody>{criteria.map(criterion=>{const ranked=rank(level.key,criterion.id);const top=ranked[0],weak=ranked[ranked.length-1];return <tr key={criterion.id}><td>{criterion.label}</td><td className={top?'performance-top':''}>{top?.name||'Not available'}</td><td className={top?'performance-top':''}>{top?fmt(top.p):'—'}</td><td className={weak?'performance-weak':''}>{weak?.name||'Not available'}</td><td className={weak?'performance-weak':''}>{weak?fmt(weak.p):'—'}</td><td>{weak?actionFor(weak.rows):'Insufficient matching data'}</td></tr>})}</tbody></table></div>)}</section>;

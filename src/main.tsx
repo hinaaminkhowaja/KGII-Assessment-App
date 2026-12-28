@@ -906,7 +906,9 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
       : [];
   const visibleCards=cards.filter(([label])=>!hiddenByRating.includes(String(label))&&!hiddenByYear.includes(String(label))&&!hiddenByCycle.includes(String(label)));
    const expectedRecKeys = new Set(activeTargetRecs.filter((r:any)=>['active','yes','true','1'].includes(norm(r.Status).toLowerCase())&&(!f.region||geoNorm(r.Region)===geoNorm(f.region))&&(!f.board||geoNorm(r.LocalBoard)===geoNorm(f.board))&&(!f.rec||geoNorm(r.REC)===geoNorm(f.rec))&&(!hasActiveFilter(f.year)||Number(r.StartingYear)===Number(f.year))).map((r:any)=>[norm(r.Region),norm(r.LocalBoard),norm(r.REC)].join('||')));
-  const coverageRows=[...metricRows,...phase3Rows.filter(isStudentPost2Record)];
+  // Coverage compares all stages side by side. Do not inherit the selected Cycle or Assessment filters,
+  // otherwise Post 2 disappears whenever the dashboard is scoped to Cycle 1 or another stage.
+  const coverageRows=filterRows(sourceRows,{...f,cycle:'',assessment:'',pt:'',theme:'',dim:'',focus:'',teacher:'',studentRating:'',teacherRating:''},targetRecs);
   // Use the same canonical geographic key as the KPI REC count so coded/standardized names do not split one REC into two.
   const recKey = (r:Rec) => [geoNorm(r.Region),geoNorm(r.LocalBoard),geoNorm(r.REC)].join('||');
   const themeCoverage = ['T1','T2','T3','T4'].map(theme => {

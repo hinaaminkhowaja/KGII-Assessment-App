@@ -1216,7 +1216,7 @@ function RegionThemeAssessmentTable({records,f,targetRecs}:{records:Rec[];f:any;
      const expected=eligible(participant,stage).filter((x:any)=>geoNorm(x.Region)===geoNorm(region));
      const keys=new Set(expected.map(recKey));
      const subset=scoped.filter(r=>geoNorm(r.Region)===geoNorm(region)&&norm(r.ParticipantType).toLowerCase()===participant&&norm(r.ThemeID)===theme&&
-      (stage==='Post 2'?assessmentIsPost2(r.Assessment):assessmentIsForRecord(r,stage))&&
+      (stage==='Post 2'?isStudentPost2Record(r):assessmentIsForRecord(r,stage)&&(stage!=='Post'||!isStudentPost2Record(r)))&&
       keys.has([r.Region,r.LocalBoard,r.REC].map(geoNorm).join('||')));
      const submitted=new Set(subset.map(r=>[r.Region,r.LocalBoard,r.REC].map(geoNorm).join('||')));
      const people=participant==='student'?new Set(subset.map(studentSubmissionIdentity)).size:new Set(subset.map(r=>norm(r.TeacherName).toLowerCase()||norm(r.SourceRecordID||r.RecordID).toLowerCase())).size;
@@ -1248,7 +1248,7 @@ function RegionThemePerformanceTable({records,f,targetRecs}:{records:Rec[];f:any
  });
  const regions=uniqueGeoValues(scoped.map(r=>r.Region));
  const performance=(subset:Rec[],stage:'Pre'|'Post'|'Post 2')=>{
-  const stageRows=subset.filter(r=>stage==='Post 2'?assessmentIsPost2(r.Assessment):assessmentIsForRecord(r,stage));
+  const stageRows=subset.filter(r=>stage==='Post 2'?isStudentPost2Record(r):assessmentIsForRecord(r,stage)&&(stage!=='Post'||!isStudentPost2Record(r)));
   const result=aggregate(stageRows);
   return result.max?result.p:null;
  };

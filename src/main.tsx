@@ -906,7 +906,7 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
       : [];
   const visibleCards=cards.filter(([label])=>!hiddenByRating.includes(String(label))&&!hiddenByYear.includes(String(label))&&!hiddenByCycle.includes(String(label)));
    const expectedRecKeys = new Set(activeTargetRecs.filter((r:any)=>['active','yes','true','1'].includes(norm(r.Status).toLowerCase())&&(!f.region||geoNorm(r.Region)===geoNorm(f.region))&&(!f.board||geoNorm(r.LocalBoard)===geoNorm(f.board))&&(!f.rec||geoNorm(r.REC)===geoNorm(f.rec))&&(!hasActiveFilter(f.year)||Number(r.StartingYear)===Number(f.year))).map((r:any)=>[norm(r.Region),norm(r.LocalBoard),norm(r.REC)].join('||')));
-  const coverageRows=[...metricRows,...phase3Rows.filter(r=>assessmentIsPost2(r.Assessment))];
+  const coverageRows=[...metricRows,...phase3Rows.filter(isStudentPost2Record)];
   // Use the same canonical geographic key as the KPI REC count so coded/standardized names do not split one REC into two.
   const recKey = (r:Rec) => [geoNorm(r.Region),geoNorm(r.LocalBoard),geoNorm(r.REC)].join('||');
   const themeCoverage = ['T1','T2','T3','T4'].map(theme => {
@@ -914,7 +914,7 @@ function Kpis({rows,metricRows=rows,phase3Rows=metricRows,allCycleRows=metricRow
     const countStage = (stage:'Pre'|'Post'|'Post 2',participant:'Student'|'Teacher',kind:'content'|'skills'|'all'='all') => {
       const stageRows=themeRows.filter(r=>{
         const isParticipant=norm(r.ParticipantType).toLowerCase()===participant.toLowerCase();
-        const isStage=stage==='Post 2'?assessmentIsPost2(r.Assessment):assessmentIsForRecord(r,stage)&&!assessmentIsPost2(r.Assessment);
+        const isStage=stage==='Post 2'?isStudentPost2Record(r):assessmentIsForRecord(r,stage)&&!isStudentPost2Record(r);
         const isSkills=isTeacherSkillRecord(r);
         return isParticipant&&isStage&&(participant==='Student'||kind==='all'||(kind==='skills'?isSkills:!isSkills));
       });

@@ -1611,7 +1611,7 @@ function handleStudentSurvey(body) {
     throw new Error('APP_Student_Surveys sheet not found.');
   }
 
-  const headers = ensureSurveyColumns_(sheet, ['AssessorName', 'CycleID']);
+  const headers = ensureSurveyColumns_(sheet, ['AssessorName', 'CycleID', 'RECStartingYear']);
   if (!clean(body.region) || !clean(body.localBoard) || !clean(body.rec) ||
       !clean(body.childName) || !clean(body.assessorName) ||
       !clean(body.assessorDesignation) ||
@@ -1622,6 +1622,8 @@ function handleStudentSurvey(body) {
   // submission. Trust that selected stage; do not infer it from CycleID or
   // indicator mapping sheet. Cohort year is resolved from RECs_list_Phase_Wise.
   const assessment = surveyAssessment_(body.assessment);
+  const recStartingYear = getRecStartingYear_(body.region, body.localBoard, body.rec);
+  if (!recStartingYear) throw new Error('REC StartingYear was not found in RECs_list_Phase_Wise.');
   const cycleId = '';
   const themeName = clean(body.themeName);
 
@@ -1685,6 +1687,7 @@ function handleStudentSurvey(body) {
     Region: clean(body.region),
     LocalBoard: clean(body.localBoard),
     REC: clean(body.rec),
+    RECStartingYear: recStartingYear,
     ChildName: clean(body.childName),
     ChildGender: clean(body.childGender),
     AssessorName: clean(body.assessorName),
@@ -1741,7 +1744,7 @@ function handleTeacherSurvey(body) {
     throw new Error('APP_Teacher_Surveys sheet not found.');
   }
 
-  const headers = ensureSurveyColumns_(sheet, ['FillerName', 'FillerDesignation']);
+  const headers = ensureSurveyColumns_(sheet, ['FillerName', 'FillerDesignation', 'RECStartingYear']);
   if (!clean(body.region) || !clean(body.localBoard) || !clean(body.rec) ||
       !clean(body.teacherName) || !clean(body.fillerName) ||
       !clean(body.fillerDesignation)) {
@@ -1811,6 +1814,7 @@ function handleTeacherSurvey(body) {
     Region: clean(body.region),
     LocalBoard: clean(body.localBoard),
     REC: clean(body.rec),
+    RECStartingYear: getRecStartingYear_(body.region, body.localBoard, body.rec),
     TeacherName: clean(body.teacherName),
     TeacherPosition: clean(body.teacherPosition),
     OtherPosition: clean(body.otherPosition),
@@ -1906,12 +1910,14 @@ function handleTeacherSurveyCycle2_(body) {
     throw new Error('APP_Teacher_Surveys_Cycle2 sheet not found.');
   }
 
-  const headers = ensureSurveyColumns_(sheet, ['FillerName', 'FillerDesignation']);
+  const headers = ensureSurveyColumns_(sheet, ['FillerName', 'FillerDesignation', 'RECStartingYear']);
   if (!clean(body.region) || !clean(body.localBoard) || !clean(body.rec) ||
       !clean(body.teacherName) || !clean(body.fillerName) ||
       !clean(body.fillerDesignation)) {
     throw new Error('Enter the location, teacher name, survey filler name and designation.');
   }
+  const recStartingYear = getRecStartingYear_(body.region, body.localBoard, body.rec);
+  if (!recStartingYear) throw new Error('REC StartingYear was not found in RECs_list_Phase_Wise.');
   const submissionId = newSubmissionId('TCHC2');
   const sourceRow = sheet.getLastRow() + 1;
   const year = Number(surveyConfigValue_('AssessmentYear', 2026));
@@ -1925,6 +1931,7 @@ function handleTeacherSurveyCycle2_(body) {
     Region: clean(body.region),
     LocalBoard: clean(body.localBoard),
     REC: clean(body.rec),
+    RECStartingYear: recStartingYear,
     TeacherName: clean(body.teacherName),
     TeacherPosition: clean(body.teacherPosition),
     OtherPosition: clean(body.otherPosition),

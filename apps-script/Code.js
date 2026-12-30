@@ -1589,6 +1589,70 @@ function addRECStartingYearColumns() {
 }
 
 
+/**
+ * Backfill RECStartingYear for existing assessment submissions.
+ * Matches each row using Region + LocalBoard + REC against
+ * RECs_list_Phase_Wise and only fills blank RECStartingYear cells.
+ */
+function backfillRECStartingYearExistingRows() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheetNames = [
+    'APP_Student_Surveys',
+    'APP_Teacher_Surveys',
+    'APP_Teacher_Surveys_Cycle2'
+  ];
+  const results = [];
+
+  sheetNames.forEach(name => {
+    const sheet = ss.getSheetByName(name);
+    if (!sheet) {
+      results.push(name + ': sheet not found');
+      return;
+    }
+
+    const lastRow = sheet.getLastRow();
+    const lastColumn = sheet.getLastColumn();
+    if (lastRow < 2 || lastColumn < 1) {
+      results.push(name + ': no existing data rows');
+      return;
+    }
+
+    const headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(h => clean(h));
+    const regionCol = headers.indexOf('Region');
+    const boardCol = headers.indexOf('LocalBoard');
+    const recCol = headers.indexOf('REC');
+    const yearCol = headers.indexOf('RECStartingYear');
+
+    if ([regionCol, boardCol, recCol, yearCol].some(i => i < 0)) {
+      results.push(name + ': required Region, LocalBoard, REC or RECStartingYear header missing');
+      return;
+    }
+
+    const rows = sheet.getRange(2, 1, lastRow - 1, lastColumn).getValues();
+    const yearValues = rows.map(row => {
+      const existing = row[yearCol];
+      if (existing !== '' && existing !== null) return [existing];
+
+      const region = row[regionCol];
+      const board = row[boardCol];
+      const rec = row[recCol];
+      if (!clean(region) || !clean(board) || !clean(rec)) return [''];
+
+      const startingYear = getRecStartingYear_(region, board, rec);
+      return [startingYear || ''];
+    });
+
+    sheet.getRange(2, yearCol + 1, yearValues.length, 1).setValues(yearValues);
+    const filled = yearValues.filter(v => v[0] !== '' && v[0] !== null).length;
+    const blank = yearValues.length - filled;
+    results.push(name + ': ' + filled + ' rows have a year; ' + blank + ' remain blank (missing REC match or location data)');
+  });
+
+  Logger.log(results.join('\\n'));
+  return results;
+}
+
+
 function ensureSurveyColumns_(sheet, requiredColumns) {
   let headers = surveyHeaders_(sheet);
   const missing = requiredColumns.filter(name => headers.indexOf(name) < 0);

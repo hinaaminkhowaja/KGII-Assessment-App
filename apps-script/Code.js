@@ -1545,6 +1545,50 @@ function surveyHeaders_(sheet) {
 }
 
 
+/**
+ * Run this function once from the Apps Script editor to add the RECStartingYear
+ * header immediately after REC in all three assessment survey sheets.
+ * Existing assessment rows are left unchanged; new submissions populate the value.
+ */
+function addRECStartingYearColumns() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheetNames = [
+    'APP_Student_Surveys',
+    'APP_Teacher_Surveys',
+    'APP_Teacher_Surveys_Cycle2'
+  ];
+  const results = [];
+
+  sheetNames.forEach(name => {
+    const sheet = ss.getSheetByName(name);
+    if (!sheet) {
+      results.push(name + ': sheet not found');
+      return;
+    }
+
+    const lastColumn = Math.max(sheet.getLastColumn(), 1);
+    const headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(h => clean(h));
+    if (headers.includes('RECStartingYear')) {
+      results.push(name + ': column already exists');
+      return;
+    }
+
+    const recIndex = headers.indexOf('REC');
+    if (recIndex < 0) {
+      results.push(name + ': REC header not found');
+      return;
+    }
+
+    sheet.insertColumnAfter(recIndex + 1);
+    sheet.getRange(1, recIndex + 2).setValue('RECStartingYear');
+    results.push(name + ': RECStartingYear added');
+  });
+
+  Logger.log(results.join('\\n'));
+  return results;
+}
+
+
 function ensureSurveyColumns_(sheet, requiredColumns) {
   let headers = surveyHeaders_(sheet);
   const missing = requiredColumns.filter(name => headers.indexOf(name) < 0);
